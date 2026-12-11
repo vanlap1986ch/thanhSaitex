@@ -1,6 +1,6 @@
 // Giả lập google.script.run để code giao diện cũ chạy được trên GitHub Pages.
 // Dán URL deploy Apps Script (kết thúc bằng /exec) vào dòng dưới:
-const API_URL = 'https://script.google.com/macros/s/XXXXXXXX/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbxp2CyrXMd3U3u9Qci4p3oNGe3SPOCcn36gjfZ-7g311vGWDz0cxQRmfhHG2AKr4Pz-cg/exec';
 
 function makeRunner(ok, fail) {
   return new Proxy({}, {
