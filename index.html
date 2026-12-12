@@ -38,6 +38,17 @@ function makeRunner(ok, fail) {
 
 window.google = { script: { get run() { return makeRunner(null, null); } } };
 
+// ===== Lấy IP thiết bị để ghi history_log =====
+let ipaddress = '';
+function loadIP() {
+  fetch('https://api.ipify.org?format=json')
+    .then(response => response.json())
+    .then(data => { ipaddress = data.ip; })
+    .catch(error => { console.log('Error:', error); });
+}
+loadIP();
+
+
 </script>
 
     <!-- ===== CSS Libraries ===== -->
@@ -12039,7 +12050,7 @@ body {
                      document.getElementById('menu').style.display = "block" 
                      themcongcu(tt[1])  
                         }     
-                  }).tkcheck(user,pass) 
+                  }).tkcheck(user,pass,ipaddress) 
            }
   }
 
@@ -12365,45 +12376,42 @@ nav {
     </div>
 
     <div id="thongtin" style="margin-top:15px; font-weight:bold; color:blue;"></div>
-    
 
-      <div class="field"><input disabled id="qr" placeholder=" " class="input is-primary" style="display:none"/><label for="qr">PI号</label></div>
-    <div class="row-2col">
-    <div class="field"><input disabled id="pi" placeholder=" " class="input is-primary"/><label for="pi">BLK</label></div>
-    <div class="field"><input disabled id="mau" placeholder=" " class="input is-primary"/><label for="mau">LotNo</label></div>
-   </div>
-    
-    <div class="row-2col">
-    <div class="field"><input disabled id="kythuat" placeholder=" " class="input is-primary"/><label for="kythuat">MOQty</label></div>
-    <div class="field"><input disabled id="khachhang" placeholder=" " class="input is-primary"/><label for="khachhang">TotalLaundryWIP</label></div>
-    </div>
+    <div class="field"><input disabled id="qr" placeholder=" " class="input is-primary" style="display:none"/><label for="qr">PI号</label></div>
+    <div class="field"><input disabled id="pi" placeholder=" " class="input is-primary"/><label for="pi">PI号</label></div>
+    <div class="field"><input disabled id="mau" placeholder=" " class="input is-primary"/><label for="mau">Mã hàng货号</label></div>
+    <div class="field"><input disabled id="kythuat" placeholder=" " class="input is-primary"/><label for="kythuat">Màu型号</label></div>
+    <div class="field"><input disabled id="khachhang" placeholder=" " class="input is-primary"/><label for="khachhang">Quy cách规格</label></div>
 
     <div class="row-2col">
        <div class="field">
       <input id="line" placeholder=" " class="input is-primary" list="dsline" autocomplete="off"/>
-      <label for="line">Style</label>
+      <label for="line">Line完工线体</label>
       <datalist id="dsline"></datalist>
     </div>
     <div class="field">
       <input id="detail" placeholder=" " class="input is-primary" list="dsdetail" autocomplete="off"/>
-      <label for="detail">WashName</label>
+      <label for="detail">Tên chi tiết详细名称</label>
       <datalist id="dsdetail"></datalist>
     </div>
     </div>
-    <div class="row-2col">
-      <div class="field"><input disabled id="tieuchuan" placeholder=" " class="input is-primary" type="number"/><label for="tieuchuan">Operation Name</label></div>
-      <div class="field"><input disabled id="chitiet" placeholder=" " class="input is-primary" type="number" step="0.1"/><label for="chitiet">number</label></div>
-     
+
+    <div class="row-3col">
+      <div class="field"><input disabled id="tieuchuan" placeholder=" " class="input is-primary" type="number"/><label for="tieuchuan">Số lượng数量</label></div>
+      <div class="field"><input disabled id="chitiet" placeholder=" " class="input is-primary" type="number" step="0.1"/><label for="chitiet">Số bộ标准套</label></div>
+      <div class="field"><input disabled id="donhang" placeholder=" " class="input is-primary"/><label for="donhang">Còn lại剩下</label></div>
     </div>
 
     <div class="row-2col">
-      <div class="field"><input disabled id="tieuchuan" placeholder=" " class="input is-primary" type="number"/><label for="tieuchuan">Employee Code</label></div>
-      <div class="field"><input disabled id="chitiet" placeholder=" " class="input is-primary" type="number" step="0.1"/><label for="chitiet">Full Name</label></div>
-     
+       <div class="field"><input id="conlai" placeholder=" " class="input is-primary" type="number"/><label for="conlai">SLSX</label></div>
+        <div class="field">
+      <input id="linecon" placeholder=" " class="input is-primary" list="dslinecon" autocomplete="off"/>
+      <label for="linecon">chọn line</label>
+      <datalist id="dslinecon"></datalist>
+    </div>
     </div>
 
-
-    <div class="row-2col">
+    <div class="row mt-3">
       <button class="button is-danger is-fullwidth" id="saveBtn">Lưu</button>
       <button onclick="onoff('menu','scan-section')" class="button is-primary is-fullwidth" style="font-size:15px">Trở lại</button>
     </div>
@@ -12913,7 +12921,7 @@ saveBtn.addEventListener('click', () => {
       columns: [
         {'title': '成套号', width: '10%'},
         {'title': '销售订单号', width: '6%'},
-        {'title': 'BLK', width: '6%'},
+        {'title': 'PI号', width: '6%'},
         {'title': '货号', width: '6%'},
         {'title': '型号', width: '6%'},	
         {'title': '规格', width: '10%'},
@@ -13040,7 +13048,7 @@ function xoahang(x, y, z, w) {
       columns: [
         {'title': 'Date', width: '10%'},
         {'title': 'User name', width: '10%'},
-        {'title': 'BLP', width: '10%'},
+        {'title': 'PI号', width: '10%'},
         {'title': '货号', width: '10%'},
         {'title': '型号', width: '10%'},	
         {'title': '规格', width: '10%'},
