@@ -12421,7 +12421,7 @@ nav {
 
 <script>
 function openScan() {
-  var idElement = document.getElementById('dangnhap');
+  const idElement = document.getElementById('dangnhap');
   if (!idElement || !idElement.value || idElement.value.indexOf('|') === -1) {
     alert('Lỗi: Thiếu hoặc sai thông tin đăng nhập');
     return;
@@ -12429,155 +12429,187 @@ function openScan() {
   const menu = document.getElementById('menu');
   if (menu) menu.style.display = 'none';
   document.getElementById('scan-section').style.display = 'block';
-  scanningActive = true;
 
+  // Bỏ qua bước check quyền camera tự động nếu đã có camera
   if (cameras.length === 0) {
     Html5Qrcode.getCameras().then(devices => {
-      cameras = devices || [];
-      if (cameras.length) {
-        const backCam = cameras.find(d => /back|rear|environment|sau/i.test(d.label)) || cameras[0];
-        currentCameraIndex = cameras.indexOf(backCam);
-        currentCameraId = backCam.id;
-        initialCameraId = backCam.id;
-        startCamera(initialCameraId);
-      } else {
-        startCamera(null);
-      }
-    }).catch(() => startCamera(null));   // không liệt kê được -> mở camera sau mặc định
+      cameras = devices;
+      const backCam = devices.find(d => d.label.toLowerCase().includes('back')) || devices[0];
+      currentCameraId = backCam.id;
+      initialCameraId = backCam.id;
+      startCamera(initialCameraId);
+    }).catch(err => console.error('Không thể truy cập camera:', err));
   } else {
     startCamera(initialCameraId);
   }
+  scanningActive = true;
 }
 //window.openScan = openScan;
 function onoff(showId, hideId) {
   const showEl = document.getElementById(showId);
   const hideEl = document.getElementById(hideId);
-  
   if (showEl) showEl.style.display = "block";
   if (hideEl) hideEl.style.display = "none";
-
-  // 🔴 Nếu ẩn phần quét thì tắt camera
-  if (hideId === "scan-section") {
-    stopCamera();
-  }
+  if (hideId === "scan-section") stopCamera();
 }
 
 
-
-// ====== Cached DOM refs ======
+// DOM refs
 const el = id => document.getElementById(id);
 const qrReader = el('qr-reader');
 const switchCameraBtn = el('switch-camera');
 const reopenScannerBtn = el('reopen-scanner');
 const thongtin = el('thongtin');
-const qr = el('qr');
 const blk = el('blk');
 const lotno = el('lotno');
-const moqty = el('moqty');
+const style = el('style');
+const washname = el('washname');
+const ifmoqty = el('ifmoqty');
 const total = el('total');
 const oname = el('oname');
-const number = el('number');
-const washname = el('washname');
-const ecode = el('ecode');
-const style = el('style');
-const fname = el('fname');
+const ocode = el('ocode');
+const numberInput = el('number');
+const dsoname = el('dsoname');
+const dsocode = el('dsocode');
 const saveBtn = el('saveBtn');
 const centerAlertEl = el('center-alert');
 const dn = document.getElementById('dangnhap');
-
 
 let html5QrCode;
 let cameras = [];
 let currentCameraId = null;
 let currentCameraIndex = 0;
 let scanningActive = false;
-let currentDonhang = "";
 let initialCameraId = null;
-let remainCache = {}; 
-let lineCache = {};  
-
+let currentDataWIP = null;
+let currentHngayMap = {};
+  
 // ===== Helper: show alert =====
 function showCenterAlert(message, duration = 3000) {
   centerAlertEl.textContent = message;
   centerAlertEl.style.display = 'block';
   setTimeout(() => centerAlertEl.style.display = 'none', duration);
 }
-
-// ===== Limit input conlai <= donhang =====
-conlai.addEventListener('input', function() {
-  const maxVal = parseFloat(donhang.value) || 0;
-  let v = parseFloat(this.value) || 0;
-  if (v > maxVal) {
-    this.value = maxVal;
-    showCenterAlert("⚠️ SLSX không được lớn hơn Còn lại剩下!", 2500);
-  }
-});
-
-// ===== Start camera =====
+// Start camera
 async function startCamera(cameraId) {
   try {
-    if (!cameraId) cameraId = currentCameraId || null;
+    if (!cameraId) cameraId = currentCameraId || cameras[0]?.id;
+    if (!cameraId) return alert('Không tìm thấy camera để mở!');
     if (!html5QrCode) html5QrCode = new Html5Qrcode('qr-reader');
     try { await html5QrCode.stop(); } catch(e) {}
-
     currentCameraId = cameraId;
     scanningActive = true;
-
-    const camCfg = cameraId ? cameraId : { facingMode: 'environment' };
-    await html5QrCode.start(camCfg, { fps: 20, qrbox: 250 }, decodedText => {
+    await html5QrCode.start(cameraId, { fps: 20, qrbox: 300 }, decodedText => {
       if (scanningActive) {
         scanningActive = false;
         onScanSuccess(decodedText);
       }
     });
-
     qrReader.style.display = 'block';
     reopenScannerBtn.style.display = 'none';
     switchCameraBtn.style.display = 'inline-block';
   } catch (err) {
     console.error('Lỗi bật camera:', err);
-    alert('Không thể bật camera: ' + (err && err.message ? err.message : err));
+    alert('Không thể bật camera này!');
   }
 }
 
 async function stopCamera() {
-  if (html5QrCode) {
-    try { await html5QrCode.stop(); } catch(e) {}
-  }
+  if (html5QrCode) { try { await html5QrCode.stop(); } catch(e) {} }
 }
 
-// ===== On scan success =====
+  // Xử lý sau khi quét thành công
 function onScanSuccess(decodedText) {
-  currentDonhang = decodedText.trim();
-  thongtin.innerHTML = `<b>Đã quét:</b> ${currentDonhang}`;
+  let qrText = decodedText.trim();
+  thongtin.innerHTML = `<b>Đã quét:</b> ${qrText}`;
   stopCamera();
   qrReader.style.display = 'none';
   reopenScannerBtn.style.display = 'inline-block';
   switchCameraBtn.style.display = 'none';
 
-  google.script.run.withSuccessHandler(fillAllData).getAllData(currentDonhang);
+  // Gọi Backend mới
+  google.script.run.withSuccessHandler(fillAllData).getAllData(qrText);
 }
 
-// ===== reopen scanner =====
+// Fill dữ liệu ra form
+function fillAllData(obj) {
+  if (!obj || obj.error) {
+    showCenterAlert(obj ? obj.error : '❌ Không tìm thấy dữ liệu!', 3000);
+    return;
+  }
+
+  const wip = obj.wip;
+  blk.value = wip.blk;
+  lotno.value = wip.lotno;
+  style.value = wip.style;
+  washname.value = wip.washname;
+  ifmoqty.value = wip.ifmoqty;
+  total.value = wip.total;
+
+  currentDataWIP = wip;
+
+  // Điền gợi ý cho oname và ocode
+  dsoname.innerHTML = '';
+  dsocode.innerHTML = '';
+  const frag1 = document.createDocumentFragment();
+  const frag2 = document.createDocumentFragment();
+
+  obj.onames.forEach(v => {
+    const opt = document.createElement('option');
+    opt.value = v;
+    frag1.appendChild(opt);
+  });
+  obj.ocodes.forEach(v => {
+    const opt = document.createElement('option');
+    opt.value = v;
+    frag2.appendChild(opt);
+  });
+
+  dsoname.appendChild(frag1);
+  dsocode.appendChild(frag2);
+
+  currentHngayMap = obj.hngayMap || {};
+
+  // Reset các trường nhập
+  oname.value = '';
+  ocode.value = '';
+  numberInput.value = '';
+}
+
+// Xử lý khi chọn ocode thì tự điền oname
+ocode.addEventListener('input', function() {
+  const selected = this.value.trim();
+  if (!selected) return;
+  const map = currentHngayMap[selected];
+  if (map) {
+    oname.value = map.oname;
+  }
+});
+
+// Logic chặn nhập số lượng vượt quá total
+numberInput.addEventListener('input', function() {
+  const maxTotal = parseFloat(total.value) || 0;
+  let val = parseFloat(this.value) || 0;
+  if (val > maxTotal) {
+    this.value = maxTotal;
+    showCenterAlert("⚠️ Số lượng làm không được lớn hơn Total!", 2500);
+  }
+});
+
+// Reopen Scanner
 reopenScannerBtn.addEventListener('click', async () => {
-  washname.value = '';
-  ecode.innerHTML = '';
-  line.value = '';
-  dsline.innerHTML = '';
-  donhang.value = '';
-  conlai.value = '';
-  number.value = '';
-  
+  blk.value = ''; lotno.value = ''; style.value = ''; washname.value = '';
+  ifmoqty.value = ''; total.value = ''; oname.value = ''; ocode.value = '';
+  numberInput.value = '';
+  dsoname.innerHTML = ''; dsocode.innerHTML = '';
 
   qrReader.style.display = 'block';
   reopenScannerBtn.style.display = 'none';
   switchCameraBtn.style.display = 'none';
-
   if (!html5QrCode) html5QrCode = new Html5Qrcode('qr-reader');
   try { await html5QrCode.stop(); } catch(e) {}
-
   scanningActive = true;
-  await html5QrCode.start(initialCameraId || { facingMode: 'environment' }, { fps: 20, qrbox: 250 }, decodedText => {
+  await html5QrCode.start(initialCameraId, { fps: 20, qrbox: 250 }, decodedText => {
     if (scanningActive) {
       scanningActive = false;
       onScanSuccess(decodedText);
@@ -12585,239 +12617,49 @@ reopenScannerBtn.addEventListener('click', async () => {
   });
 });
 
-// ===== Switch camera =====
+// Switch camera
 switchCameraBtn.addEventListener('click', async () => {
-  if (!scanningActive) { showCenterAlert('⚠️ Chỉ được đổi camera khi đang đăng nhập!', 2000); return; }
+  if (!scanningActive) { showCenterAlert('⚠️ Chỉ được đổi camera khi đang quét!', 2000); return; }
   if (!cameras.length) return alert('Không có camera để đổi!');
-
   try { await stopCamera(); } catch(e) {}
-
   currentCameraIndex = (currentCameraIndex + 1) % cameras.length;
   currentCameraId = cameras[currentCameraIndex].id;
   initialCameraId = currentCameraId;
-
   scanningActive = true;
   await startCamera(currentCameraId);
   showCenterAlert('📷 Đã đổi sang camera khác!', 1200);
 });
 
-// ===== Camera enumeration =====
-Html5Qrcode.getCameras().then(devices => {
-  if (devices && devices.length) {
-    cameras = devices;
-    const backCam = devices.find(d => d.label.toLowerCase().includes('back')) || devices[0];
-    currentCameraIndex = devices.indexOf(backCam);
-    currentCameraId = backCam.id;
-    initialCameraId = backCam.id;
-   
-  } else {
-    alert('Không tìm thấy camera nào!');
-  }
-}).catch(err => console.error('Không thể truy cập camera:', err));
-
-
-// ===== Fill data =====
-function fillAllData(obj) {
-  if (!obj) {
-    showCenterAlert('❌ Không tìm thấy dữ liệu trong sheet!', 2500);
-    return;
-  }
-
-  const d = obj.main;
-  qr.value = d[0] || '';
-  blk.value = d[2] || '';
-  lotno.value = d[3] || '';
-  moqty.value = d[4] || '';
-  total.value = d[5] || '';
-
-  ecode.innerHTML = '';
-  dsstyle.innerHTML = '';
-
-  const frag1 = document.createDocumentFragment();
-  const frag2 = document.createDocumentFragment();
-  const uniqueLines = new Set();
-
-  (obj.details || []).forEach(name => {
-    const opt1 = document.createElement('option');
-    opt1.value = name;
-    frag1.appendChild(opt1);
-
-    const lineVal = obj.lineMap?.[name];
-    if (lineVal && !uniqueLines.has(lineVal)) {
-      uniqueLines.add(lineVal);
-      const opt2 = document.createElement('option');
-      opt2.value = lineVal;
-      frag2.appendChild(opt2);
-    }
-  });
-
-  ecode.appendChild(frag1);
-  dsstyle.appendChild(frag2);
-
-  remainCache = obj.remainMap || {};
-  lineCache = obj.lineMap || {};
-
-  conlai.value = '';
-  donhang.value = '';
-  oname.value = '';
-  number.value = '';
-}
-
-// ===== reset when focus =====
-washname.addEventListener('focus', function() {
-  this.value = '';
-  conlai.value = '';
-  donhang.value = '';
-  oname.value = '';
-  number.value = '';
-});
-
-style.addEventListener('focus', function() {
-  this.value = '';
-  conlai.value = '';
-  donhang.value = '';
-  oname.value = '';
-  number.value = '';
-});
-
-// ===== remain logic =====
-function remain() {
-  const chonDetail = washname.value.trim();
-  const chonLine = style.value.trim();
-  if (!chonDetail && !chonLine) return;
-
-  donhang.value = '';
-  conlai.value = '';
-  oname.value = '';
-  number.value = '';
-
-  const key = chonDetail || Object.keys(lineCache).find(k => lineCache[k] === chonLine);
-  if (!key) { showCenterAlert('⚠️ Không tìm thấy dữ liệu!', 2000); return; }
-
-  const val = remainCache[key];
-  const lineVal = lineCache[key];
-
-  if (!val) {
-    showCenterAlert('⚠️ Chi tiết không có trong danh sách!', 2000);
-    return;
-  }
-
-  oname.value = val[0] ?? '';
-  donhang.value = val[2] ?? '';
-  conlai.value = '';
-  conlai.setAttribute('max', val[0] || '');
-  number.value = val[1] ?? '';
-  style.value = lineVal || '';
-}
-
-// ===== Lấy linecon =====
-function layline() {
-  const lv = style.value.trim();
-  if (!lv) return;
-
-  linecon.value = "";
-  google.script.run.withSuccessHandler(arr => {
-
-    dslinecon.innerHTML = "";
-
-    if (!arr || arr.length === 0) {
-      showCenterAlert("⚠️ Không tìm thấy line con!", 2000);
-      return;
-    }
-
-    const frag = document.createDocumentFragment();
-    arr.forEach(v => {
-      const opt = document.createElement("option");
-      opt.value = v;
-      frag.appendChild(opt);
-    });
-
-    dslinecon.appendChild(frag);
-
-    if (arr.length === 1) {
-      linecon.value = arr[0];
-    }
-
-  }).lincon(lv);
-}
-
-style.addEventListener("change", layline);
-
-// ===== Khi chọn detail → tự chạy layline =====
-washname.addEventListener("change", function () {
-  remain();        // vẫn chạy remain như cũ
-  if (style.value.trim()) layline();  // chạy linecon
-});
-
-// ===== ENTER: detail → conlai =====
-washname.addEventListener("keydown", function (e) {
-  if (e.key === "Enter") {
-    e.preventDefault();
-    conlai.focus();
-  }
-});
-
-// ===== ENTER: conlai → linecon =====
-conlai.addEventListener("keydown", function (e) {
-  if (e.key === "Enter") {
-    e.preventDefault();
-    linecon.focus();
-  }
-});
-
-// ===== Save row =====
+// Lưu dữ liệu
 saveBtn.addEventListener('click', () => {
   const payload = {
-   dn: dn.value.trim(),
-    qr: qr.value.trim(),
+    dn: dn.value.trim(),
     blk: blk.value.trim(),
     lotno: lotno.value.trim(),
-    moqty: moqty.value.trim(),
+    style: style.value.trim(),
+    washname: washname.value.trim(),
+    ifmoqty: ifmoqty.value.trim(),
     total: total.value.trim(),
     oname: oname.value.trim(),
-    number: number.value.trim(),
-    washname: washname.value.trim(),
-    style: style.value.trim(),
-    donhang: donhang.value.trim(),
-    conlai: conlai.value.trim(),
-    linecon: linecon.value.trim()
+    ocode: ocode.value.trim(),
+    number: numberInput.value.trim()
   };
 
-  if (!payload.washname || !payload.conlai) {
-    showCenterAlert("⚠️ Nhập đủ 'Chi tiết' và 'SLSX'!", 2500);
-    return;
-  }
-   if (payload.linecon === '' || payload.linecon == null) {
-    showCenterAlert("⚠️ Chọn line!", 2500);
-    return;
-}
- if (payload.donhang === '0' ) {
-    showCenterAlert("⚠️ Hết đơn", 2500);
-    return;
-}
-  if (parseFloat(payload.conlai) > parseFloat(payload.donhang || 0)) {
-    showCenterAlert('⚠️ SLSX không được lớn hơn Remainq\'ty!', 2500);
+  if (!payload.number || !payload.ocode) {
+    showCenterAlert("⚠️ Vui lòng nhập Số lượng và O.Code!", 2500);
     return;
   }
 
   google.script.run.withSuccessHandler(msg => {
     showCenterAlert(msg, 1500);
-
-    if (currentDonhang) {
-      google.script.run.withSuccessHandler(fillAllData).getAllData(currentDonhang);
+    if (msg.includes('✅')) {
+      // Reset form sau khi lưu thành công
+      numberInput.value = '';
+      oname.value = '';
+      ocode.value = '';
     }
-
   }).saveToSheet(payload);
-
-  washname.value = '';
-  style.value = '';
-  donhang.value = '';
-  conlai.value = '';
-  oname.value = '';
-  number.value = '';
-  linecon.value = "";
 });
-
 
 
 
