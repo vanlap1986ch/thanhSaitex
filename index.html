@@ -12384,35 +12384,28 @@ nav {
     <div id="thongtin" style="margin-top:15px; font-weight:bold; color:blue;"></div>
     <div class="field"><input disabled id="qr" placeholder=" " class="input is-primary" style="display:none"/><label for="qr"></label></div>
         <div class="row-2col">
-    <div class="field"><input disabled id="pi" placeholder=" " class="input is-primary"/><label for="pi">BLK</label></div>
-    <div class="field"><input disabled id="mau" placeholder=" " class="input is-primary"/><label for="mau">LotNo</label></div>
+    <div class="field"><input disabled id="blk" placeholder=" " class="input is-primary"/><label for="blk">BLK</label></div>
+    <div class="field"><input disabled id="lotno" placeholder=" " class="input is-primary"/><label for="lotno">LotNo</label></div>
    </div>
     <div class="row-2col">
-    <div class="field"><input disabled id="kythuat" placeholder=" " class="input is-primary"/><label for="kythuat">MOQty</label></div>
-    <div class="field"><input disabled id="khachhang" placeholder=" " class="input is-primary"/><label for="khachhang">TotalLaundryWIP</label></div>
+    <div class="field"><input disabled id="moqty" placeholder=" " class="input is-primary"/><label for="moqty">MOQty</label></div>
+    <div class="field"><input disabled id="total" placeholder=" " class="input is-primary"/><label for="total">TotalLaundryWIP</label></div>
     </div>
     
-        <div class="row-2col">
-       <div class="field">
-      <input id="line" placeholder=" " class="input is-primary" list="dsline" autocomplete="off"/>
-      <label for="line">Style</label>
-      <datalist id="dsline"></datalist>
+      <div class="row-2col">
+    <div class="field"><input disabled id="style" placeholder=" " class="input is-primary"/><label for="Style">Style</label></div>
+    <div class="field"><input disabled id="washname" placeholder=" " class="input is-primary"/><label for="WashName">WashName</label></div>
     </div>
-    <div class="field">
-      <input id="detail" placeholder=" " class="input is-primary" list="dsdetail" autocomplete="off"/>
-      <label for="detail">WashName</label>
-      <datalist id="dsdetail"></datalist>
-    </div>
-    </div>
+    
     <div class="row-2col">
-      <div class="field"><input disabled id="tieuchuan" placeholder=" " class="input is-primary" type="number"/><label for="tieuchuan">Operation Name</label></div>
-      <div class="field"><input disabled id="chitiet" placeholder=" " class="input is-primary" type="number" step="0.1"/><label for="chitiet">number</label></div>
+      <div class="field"><input disabled id="oname" placeholder=" " class="input is-primary" type="text"/><label for="oname">Operation Name</label></div>
+      <div class="field"><input disabled id="numbe" placeholder=" " class="input is-primary" type="number" step="0.1"/><label for="numbe">number</label></div>
      
     </div>
 
     <div class="row-2col">
-      <div class="field"><input disabled id="tieuchuan" placeholder=" " class="input is-primary" type="number"/><label for="tieuchuan">Employee Code</label></div>
-      <div class="field"><input disabled id="chitiet" placeholder=" " class="input is-primary" type="number" step="0.1"/><label for="chitiet">Full Name</label></div>
+      <div class="field"><input disabled id="ecode" placeholder=" " class="input is-primary" type="number"/><label for="ecode">Employee Code</label></div>
+      <div class="field"><input disabled id="fname" placeholder=" " class="input is-primary" type="text" step="0.1"/><label for="fname">Full Name</label></div>
      
     </div>
 
@@ -12478,22 +12471,18 @@ const switchCameraBtn = el('switch-camera');
 const reopenScannerBtn = el('reopen-scanner');
 const thongtin = el('thongtin');
 const qr = el('qr');
-const pi = el('pi');
-const mau = el('mau');
-const kythuat = el('kythuat');
-const khachhang = el('khachhang');
-const tieuchuan = el('tieuchuan');
-const chitiet = el('chitiet');
-const detail = el('detail');
-const dsdetail = el('dsdetail');
-const line = el('line');
-const dsline = el('dsline');
-const donhang = el('donhang');
-const conlai = el('conlai');
+const blk = el('blk');
+const lotno = el('lotno');
+const moqty = el('moqty');
+const total = el('total');
+const oname = el('oname');
+const number = el('number');
+const washname = el('washname');
+const ecode = el('ecode');
+const style = el('style');
+const fname = el('fname');
 const saveBtn = el('saveBtn');
 const centerAlertEl = el('center-alert');
-const linecon = el('linecon');
-const dslinecon = el('dslinecon');
 const dn = document.getElementById('dangnhap');
 
 
@@ -12571,13 +12560,13 @@ function onScanSuccess(decodedText) {
 
 // ===== reopen scanner =====
 reopenScannerBtn.addEventListener('click', async () => {
-  detail.value = '';
-  dsdetail.innerHTML = '';
+  washname.value = '';
+  ecode.innerHTML = '';
   line.value = '';
   dsline.innerHTML = '';
   donhang.value = '';
   conlai.value = '';
-  chitiet.value = '';
+  number.value = '';
   
 
   qrReader.style.display = 'block';
@@ -12636,13 +12625,13 @@ function fillAllData(obj) {
 
   const d = obj.main;
   qr.value = d[0] || '';
-  pi.value = d[2] || '';
-  mau.value = d[3] || '';
-  kythuat.value = d[4] || '';
-  khachhang.value = d[5] || '';
+  blk.value = d[2] || '';
+  lotno.value = d[3] || '';
+  moqty.value = d[4] || '';
+  total.value = d[5] || '';
 
-  dsdetail.innerHTML = '';
-  dsline.innerHTML = '';
+  ecode.innerHTML = '';
+  dsstyle.innerHTML = '';
 
   const frag1 = document.createDocumentFragment();
   const frag2 = document.createDocumentFragment();
@@ -12662,45 +12651,45 @@ function fillAllData(obj) {
     }
   });
 
-  dsdetail.appendChild(frag1);
-  dsline.appendChild(frag2);
+  ecode.appendChild(frag1);
+  dsstyle.appendChild(frag2);
 
   remainCache = obj.remainMap || {};
   lineCache = obj.lineMap || {};
 
   conlai.value = '';
   donhang.value = '';
-  tieuchuan.value = '';
-  chitiet.value = '';
+  oname.value = '';
+  number.value = '';
 }
 
 // ===== reset when focus =====
-detail.addEventListener('focus', function() {
+washname.addEventListener('focus', function() {
   this.value = '';
   conlai.value = '';
   donhang.value = '';
-  tieuchuan.value = '';
-  chitiet.value = '';
+  oname.value = '';
+  number.value = '';
 });
 
-line.addEventListener('focus', function() {
+style.addEventListener('focus', function() {
   this.value = '';
   conlai.value = '';
   donhang.value = '';
-  tieuchuan.value = '';
-  chitiet.value = '';
+  oname.value = '';
+  number.value = '';
 });
 
 // ===== remain logic =====
 function remain() {
-  const chonDetail = detail.value.trim();
-  const chonLine = line.value.trim();
+  const chonDetail = washname.value.trim();
+  const chonLine = style.value.trim();
   if (!chonDetail && !chonLine) return;
 
   donhang.value = '';
   conlai.value = '';
-  tieuchuan.value = '';
-  chitiet.value = '';
+  oname.value = '';
+  number.value = '';
 
   const key = chonDetail || Object.keys(lineCache).find(k => lineCache[k] === chonLine);
   if (!key) { showCenterAlert('⚠️ Không tìm thấy dữ liệu!', 2000); return; }
@@ -12713,17 +12702,17 @@ function remain() {
     return;
   }
 
-  tieuchuan.value = val[0] ?? '';
+  oname.value = val[0] ?? '';
   donhang.value = val[2] ?? '';
   conlai.value = '';
   conlai.setAttribute('max', val[0] || '');
-  chitiet.value = val[1] ?? '';
-  line.value = lineVal || '';
+  number.value = val[1] ?? '';
+  style.value = lineVal || '';
 }
 
 // ===== Lấy linecon =====
 function layline() {
-  const lv = line.value.trim();
+  const lv = style.value.trim();
   if (!lv) return;
 
   linecon.value = "";
@@ -12752,16 +12741,16 @@ function layline() {
   }).lincon(lv);
 }
 
-line.addEventListener("change", layline);
+style.addEventListener("change", layline);
 
 // ===== Khi chọn detail → tự chạy layline =====
-detail.addEventListener("change", function () {
+washname.addEventListener("change", function () {
   remain();        // vẫn chạy remain như cũ
-  if (line.value.trim()) layline();  // chạy linecon
+  if (style.value.trim()) layline();  // chạy linecon
 });
 
 // ===== ENTER: detail → conlai =====
-detail.addEventListener("keydown", function (e) {
+washname.addEventListener("keydown", function (e) {
   if (e.key === "Enter") {
     e.preventDefault();
     conlai.focus();
@@ -12781,20 +12770,20 @@ saveBtn.addEventListener('click', () => {
   const payload = {
    dn: dn.value.trim(),
     qr: qr.value.trim(),
-    pi: pi.value.trim(),
-    mau: mau.value.trim(),
-    kythuat: kythuat.value.trim(),
-    khachhang: khachhang.value.trim(),
-    tieuchuan: tieuchuan.value.trim(),
-    chitiet: chitiet.value.trim(),
-    detail: detail.value.trim(),
-    line: line.value.trim(),
+    blk: blk.value.trim(),
+    lotno: lotno.value.trim(),
+    moqty: moqty.value.trim(),
+    total: total.value.trim(),
+    oname: oname.value.trim(),
+    number: number.value.trim(),
+    washname: washname.value.trim(),
+    style: style.value.trim(),
     donhang: donhang.value.trim(),
     conlai: conlai.value.trim(),
     linecon: linecon.value.trim()
   };
 
-  if (!payload.detail || !payload.conlai) {
+  if (!payload.washname || !payload.conlai) {
     showCenterAlert("⚠️ Nhập đủ 'Chi tiết' và 'SLSX'!", 2500);
     return;
   }
@@ -12820,12 +12809,12 @@ saveBtn.addEventListener('click', () => {
 
   }).saveToSheet(payload);
 
-  detail.value = '';
-  line.value = '';
+  washname.value = '';
+  style.value = '';
   donhang.value = '';
   conlai.value = '';
-  tieuchuan.value = '';
-  chitiet.value = '';
+  oname.value = '';
+  number.value = '';
   linecon.value = "";
 });
 
@@ -12928,7 +12917,7 @@ saveBtn.addEventListener('click', () => {
       columns: [
         {'title': '成套号', width: '10%'},
         {'title': '销售订单号', width: '6%'},
-        {'title': 'PI号', width: '6%'},
+        {'title': 'BLK', width: '6%'},
         {'title': '货号', width: '6%'},
         {'title': '型号', width: '6%'},	
         {'title': '规格', width: '10%'},
@@ -13055,13 +13044,13 @@ function xoahang(x, y, z, w) {
       columns: [
         {'title': 'Date', width: '10%'},
         {'title': 'User name', width: '10%'},
-        {'title': 'PI号', width: '10%'},
+        {'title': 'BLK', width: '10%'},
         {'title': '货号', width: '10%'},
         {'title': '型号', width: '10%'},	
         {'title': '规格', width: '10%'},
         {'title': '数量', width: '10%'},
         {'title': '完工线体', width: '10%'},
-        {'title': 'Line', width: '10%'},
+        {'title': 'style', width: '10%'},
         {'title': '数量', width: '10%'},
         {'title': '标准套', width: '10%'},
          {'title': 'Chi tiết', width: '10%'},
