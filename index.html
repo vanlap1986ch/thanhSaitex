@@ -27,6 +27,12 @@ function makeRunner(ok, fail) {
         })
         .then(r => r.json())
         .then(j => {
+          if (j.error === 'Chưa đăng nhập') {
+            localStorage.removeItem('tk');
+            alert('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.');
+            location.reload();
+            return;
+          }
           if (j.error) throw new Error(j.error);
           if (ok) ok(j.result);
         })
