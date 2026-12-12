@@ -12373,7 +12373,7 @@ nav {
 }
 </style>
 
-  <div class="box" id="scan-section"  style="display: none;">
+  <div class="box" id="scan-section" style="display: none;">
     <div id="qr-reader" style="margin-bottom:10px;"></div>
 
     <div style="display:flex; gap:8px; justify-content:center;">
@@ -12382,296 +12382,313 @@ nav {
     </div>
 
     <div id="thongtin" style="margin-top:15px; font-weight:bold; color:blue;"></div>
-    <div class="field"><input disabled id="qr" placeholder=" " class="input is-primary" style="display:none"/><label for="qr"></label></div>
-        <div class="row-2col">
-    <div class="field"><input disabled id="blk" placeholder=" " class="input is-primary"/><label for="blk">BLK</label></div>
-    <div class="field"><input disabled id="lotno" placeholder=" " class="input is-primary"/><label for="lotno">LotNo</label></div>
-   </div>
+
     <div class="row-2col">
-    <div class="field"><input disabled id="moqty" placeholder=" " class="input is-primary"/><label for="moqty">MOQty</label></div>
-    <div class="field"><input disabled id="total" placeholder=" " class="input is-primary"/><label for="total">TotalLaundryWIP</label></div>
+      <div class="field"><input disabled id="blk" placeholder=" " class="input is-primary"/><label for="blk">BLK</label></div>
+      <div class="field"><input disabled id="lotno" placeholder=" " class="input is-primary"/><label for="lotno">LotNo</label></div>
     </div>
-    
-      <div class="row-2col">
-    <div class="field"><input disabled id="style" placeholder=" " class="input is-primary"/><label for="Style">Style</label></div>
-    <div class="field"><input disabled id="washname" placeholder=" " class="input is-primary"/><label for="WashName">WashName</label></div>
-    </div>
-    
     <div class="row-2col">
-      <div class="field"><input disabled id="oname" placeholder=" " class="input is-primary" type="text"/><label for="oname">Operation Name</label></div>
-      <div class="field"><input disabled id="numbe" placeholder=" " class="input is-primary" type="number" step="0.1"/><label for="numbe">number</label></div>
-     
+      <div class="field"><input disabled id="moqty" placeholder=" " class="input is-primary"/><label for="moqty">MOQty</label></div>
+      <div class="field"><input disabled id="total" placeholder=" " class="input is-primary"/><label for="total">Total</label></div>
+    </div>
+    <div class="row-2col">
+      <div class="field"><input disabled id="style" placeholder=" " class="input is-primary"/><label for="style">Style</label></div>
+      <div class="field"><input disabled id="washname" placeholder=" " class="input is-primary"/><label for="washname">WashName</label></div>
     </div>
 
     <div class="row-2col">
-      <div class="field"><input disabled id="ecode" placeholder=" " class="input is-primary" type="number"/><label for="ecode">Employee Code</label></div>
-      <div class="field"><input disabled id="fname" placeholder=" " class="input is-primary" type="text" step="0.1"/><label for="fname">Full Name</label></div>
-     
+      <div class="field"><input id="oname" list="dsoname" autocomplete="off" placeholder=" " class="input is-primary" type="text"/><label for="oname">Operation Name</label></div>
+      <div class="field"><input id="number" placeholder=" " class="input is-primary" type="number" min="0" step="any" inputmode="decimal"/><label for="number">Số lượng</label></div>
+    </div>
+    <div class="row-2col">
+      <div class="field"><input id="ecode" list="dsecode" autocomplete="off" placeholder=" " class="input is-primary" type="text"/><label for="ecode">Employee Code</label></div>
+      <div class="field"><input disabled id="fname" placeholder=" " class="input is-primary" type="text"/><label for="fname">Full Name</label></div>
     </div>
 
-
-    <div class="row-2col">
+    <div class="row-2col" style="margin-top:1rem;">
       <button class="button is-danger is-fullwidth" id="saveBtn">Lưu</button>
       <button onclick="onoff('menu','scan-section')" class="button is-primary is-fullwidth" style="font-size:15px">Trở lại</button>
     </div>
-
   </div>
+
+  <datalist id="dsoname"></datalist>
+  <datalist id="dsecode"></datalist>
 
   <div id="center-alert" class="center-alert"></div>
 
 <script>
-function openScan() {
-  const idElement = document.getElementById('dangnhap');
-  if (!idElement || !idElement.value || idElement.value.indexOf('|') === -1) {
-    alert('Lỗi: Thiếu hoặc sai thông tin đăng nhập');
-    return;
-  }
-  const menu = document.getElementById('menu');
-  if (menu) menu.style.display = 'none';
-  document.getElementById('scan-section').style.display = 'block';
+const byId = id => document.getElementById(id);
 
-  // Bỏ qua bước check quyền camera tự động nếu đã có camera
-  if (cameras.length === 0) {
-    Html5Qrcode.getCameras().then(devices => {
-      cameras = devices;
-      const backCam = devices.find(d => d.label.toLowerCase().includes('back')) || devices[0];
-      currentCameraId = backCam.id;
-      initialCameraId = backCam.id;
-      startCamera(initialCameraId);
-    }).catch(err => console.error('Không thể truy cập camera:', err));
-  } else {
-    startCamera(initialCameraId);
-  }
-  scanningActive = true;
-}
-//window.openScan = openScan;
+// Hiện showId, ẩn hideId (rời màn hình quét thì tắt camera)
 function onoff(showId, hideId) {
-  const showEl = document.getElementById(showId);
-  const hideEl = document.getElementById(hideId);
-  if (showEl) showEl.style.display = "block";
-  if (hideEl) hideEl.style.display = "none";
-  if (hideId === "scan-section") stopCamera();
+  const showEl = byId(showId);
+  const hideEl = byId(hideId);
+  if (showEl) showEl.style.display = 'block';
+  if (hideEl) hideEl.style.display = 'none';
+  if (hideId === 'scan-section') stopCamera();
 }
 
-
-// DOM refs
-const el = id => document.getElementById(id);
-const qrReader = el('qr-reader');
-const switchCameraBtn = el('switch-camera');
-const reopenScannerBtn = el('reopen-scanner');
-const thongtin = el('thongtin');
-const blk = el('blk');
-const lotno = el('lotno');
-const style = el('style');
-const washname = el('washname');
-const ifmoqty = el('ifmoqty');
-const total = el('total');
-const oname = el('oname');
-const ocode = el('ocode');
-const numberInput = el('number');
-const dsoname = el('dsoname');
-const dsocode = el('dsocode');
-const saveBtn = el('saveBtn');
-const centerAlertEl = el('center-alert');
-const dn = document.getElementById('dangnhap');
+// ====== Cached DOM refs ======
+const qrReader = byId('qr-reader');
+const switchCameraBtn = byId('switch-camera');
+const reopenScannerBtn = byId('reopen-scanner');
+const thongtin = byId('thongtin');
+const fBlk = byId('blk');
+const fLot = byId('lotno');
+const fMoqty = byId('moqty');
+const fTotal = byId('total');
+const fStyle = byId('style');
+const fWash = byId('washname');
+const fOname = byId('oname');
+const fNumber = byId('number');
+const fEcode = byId('ecode');
+const fFname = byId('fname');
+const dsOname = byId('dsoname');
+const dsEcode = byId('dsecode');
+const saveBtn = byId('saveBtn');
+const centerAlertEl = byId('center-alert');
 
 let html5QrCode;
 let cameras = [];
 let currentCameraId = null;
 let currentCameraIndex = 0;
-let scanningActive = false;
 let initialCameraId = null;
-let currentDataWIP = null;
-let currentHngayMap = {};
-  
-// ===== Helper: show alert =====
+let scanningActive = false;
+let currentDonhang = '';
+let opSet = new Set();      // Operation Name hợp lệ
+let empMap = new Map();     // mã NV -> họ tên
+
+// ===== Thông báo giữa màn hình =====
+let alertTimer = null;
 function showCenterAlert(message, duration = 3000) {
   centerAlertEl.textContent = message;
   centerAlertEl.style.display = 'block';
-  setTimeout(() => centerAlertEl.style.display = 'none', duration);
+  clearTimeout(alertTimer);
+  alertTimer = setTimeout(() => { centerAlertEl.style.display = 'none'; }, duration);
 }
-// Start camera
+
+// ===== Mở màn hình quét =====
+function openScan() {
+  var idElement = byId('dangnhap');
+  if (!idElement || !idElement.value || idElement.value.indexOf('|') === -1) {
+    alert('Lỗi: Thiếu hoặc sai thông tin đăng nhập');
+    return;
+  }
+  const menu = byId('menu');
+  if (menu) menu.style.display = 'none';
+  byId('scan-section').style.display = 'block';
+  scanningActive = true;
+
+  if (cameras.length === 0) {
+    Html5Qrcode.getCameras().then(devices => {
+      cameras = devices || [];
+      if (cameras.length) {
+        const backCam = cameras.find(d => /back|rear|environment|sau/i.test(d.label)) || cameras[0];
+        currentCameraIndex = cameras.indexOf(backCam);
+        currentCameraId = backCam.id;
+        initialCameraId = backCam.id;
+        startCamera(initialCameraId);
+      } else {
+        startCamera(null);
+      }
+    }).catch(() => startCamera(null));   // không liệt kê được -> mở camera sau mặc định
+  } else {
+    startCamera(initialCameraId);
+  }
+}
+
+// ===== Bật / tắt camera =====
 async function startCamera(cameraId) {
   try {
-    if (!cameraId) cameraId = currentCameraId || cameras[0]?.id;
-    if (!cameraId) return alert('Không tìm thấy camera để mở!');
+    if (!cameraId) cameraId = currentCameraId || null;
     if (!html5QrCode) html5QrCode = new Html5Qrcode('qr-reader');
-    try { await html5QrCode.stop(); } catch(e) {}
+    try { await html5QrCode.stop(); } catch (e) {}
+
     currentCameraId = cameraId;
     scanningActive = true;
-    await html5QrCode.start(cameraId, { fps: 20, qrbox: 300 }, decodedText => {
+
+    const camCfg = cameraId ? cameraId : { facingMode: 'environment' };
+    await html5QrCode.start(camCfg, { fps: 20, qrbox: 250 }, decodedText => {
       if (scanningActive) {
         scanningActive = false;
         onScanSuccess(decodedText);
       }
     });
+
     qrReader.style.display = 'block';
     reopenScannerBtn.style.display = 'none';
     switchCameraBtn.style.display = 'inline-block';
   } catch (err) {
     console.error('Lỗi bật camera:', err);
-    alert('Không thể bật camera này!');
+    alert('Không thể bật camera: ' + (err && err.message ? err.message : err));
   }
 }
 
 async function stopCamera() {
-  if (html5QrCode) { try { await html5QrCode.stop(); } catch(e) {} }
+  if (html5QrCode) {
+    try { await html5QrCode.stop(); } catch (e) {}
+  }
 }
 
-  // Xử lý sau khi quét thành công
+// ===== Xóa form =====
+function clearForm() {
+  [fBlk, fLot, fMoqty, fTotal, fStyle, fWash, fOname, fNumber, fEcode, fFname].forEach(i => { i.value = ''; });
+  dsOname.innerHTML = '';
+  dsEcode.innerHTML = '';
+  opSet = new Set();
+  empMap = new Map();
+}
+
+// ===== Quét thành công =====
 function onScanSuccess(decodedText) {
-  let qrText = decodedText.trim();
-  thongtin.innerHTML = `<b>Đã quét:</b> ${qrText}`;
+  currentDonhang = String(decodedText).trim();
+  thongtin.textContent = 'Đã quét: ' + currentDonhang;
   stopCamera();
   qrReader.style.display = 'none';
   reopenScannerBtn.style.display = 'inline-block';
   switchCameraBtn.style.display = 'none';
+  clearForm();
 
-  // Gọi Backend mới
-  google.script.run.withSuccessHandler(fillAllData).getAllData(qrText);
+  google.script.run
+    .withSuccessHandler(fillAllData)
+    .withFailureHandler(err => showCenterAlert('❌ Lỗi: ' + err.message, 3500))
+    .getAllData(currentDonhang);
 }
 
-// Fill dữ liệu ra form
+// ===== Điền dữ liệu từ server =====
 function fillAllData(obj) {
-  if (!obj || obj.error) {
-    showCenterAlert(obj ? obj.error : '❌ Không tìm thấy dữ liệu!', 3000);
+  clearForm();
+  if (!obj || !obj.ok) {
+    showCenterAlert('❌ ' + ((obj && obj.msg) || 'Không tìm thấy dữ liệu trong sheet WIP!'), 3500);
     return;
   }
 
-  const wip = obj.wip;
-  blk.value = wip.blk;
-  lotno.value = wip.lotno;
-  style.value = wip.style;
-  washname.value = wip.washname;
-  ifmoqty.value = wip.ifmoqty;
-  total.value = wip.total;
+  const m = obj.main;
+  fBlk.value = m.blk;
+  fLot.value = m.lotno;
+  fMoqty.value = m.moqty;
+  fTotal.value = m.total;
+  fStyle.value = m.style;
+  fWash.value = m.washname;
 
-  currentDataWIP = wip;
-
-  // Điền gợi ý cho oname và ocode
-  dsoname.innerHTML = '';
-  dsocode.innerHTML = '';
-  const frag1 = document.createDocumentFragment();
-  const frag2 = document.createDocumentFragment();
-
-  obj.onames.forEach(v => {
-    const opt = document.createElement('option');
-    opt.value = v;
-    frag1.appendChild(opt);
+  // Gợi ý Operation Name (HNGAY cột M)
+  const f1 = document.createDocumentFragment();
+  (obj.ops || []).forEach(name => {
+    const o = document.createElement('option');
+    o.value = name;
+    f1.appendChild(o);
+    opSet.add(name);
   });
-  obj.ocodes.forEach(v => {
-    const opt = document.createElement('option');
-    opt.value = v;
-    frag2.appendChild(opt);
+  dsOname.appendChild(f1);
+
+  // Gợi ý Employee Code (HNGAY cột D), hiện kèm họ tên (cột E)
+  const f2 = document.createDocumentFragment();
+  (obj.emps || []).forEach(p => {
+    const o = document.createElement('option');
+    o.value = p[0];
+    if (p[1]) o.label = p[1];
+    f2.appendChild(o);
+    empMap.set(String(p[0]), p[1] || '');
   });
+  dsEcode.appendChild(f2);
 
-  dsoname.appendChild(frag1);
-  dsocode.appendChild(frag2);
-
-  currentHngayMap = obj.hngayMap || {};
-
-  // Reset các trường nhập
-  oname.value = '';
-  ocode.value = '';
-  numberInput.value = '';
+  if (obj.warn) showCenterAlert('⚠️ ' + obj.warn, 4000);
 }
 
-// Xử lý khi chọn ocode thì tự điền oname
-ocode.addEventListener('input', function() {
-  const selected = this.value.trim();
-  if (!selected) return;
-  const map = currentHngayMap[selected];
-  if (map) {
-    oname.value = map.oname;
-  }
-});
-
-// Logic chặn nhập số lượng vượt quá total
-numberInput.addEventListener('input', function() {
-  const maxTotal = parseFloat(total.value) || 0;
-  let val = parseFloat(this.value) || 0;
-  if (val > maxTotal) {
-    this.value = maxTotal;
-    showCenterAlert("⚠️ Số lượng làm không được lớn hơn Total!", 2500);
-  }
-});
-
-// Reopen Scanner
+// ===== Mở lại máy quét =====
 reopenScannerBtn.addEventListener('click', async () => {
-  blk.value = ''; lotno.value = ''; style.value = ''; washname.value = '';
-  ifmoqty.value = ''; total.value = ''; oname.value = ''; ocode.value = '';
-  numberInput.value = '';
-  dsoname.innerHTML = ''; dsocode.innerHTML = '';
+  clearForm();
+  thongtin.textContent = '';
+  currentDonhang = '';
 
   qrReader.style.display = 'block';
   reopenScannerBtn.style.display = 'none';
   switchCameraBtn.style.display = 'none';
+
   if (!html5QrCode) html5QrCode = new Html5Qrcode('qr-reader');
-  try { await html5QrCode.stop(); } catch(e) {}
+  try { await html5QrCode.stop(); } catch (e) {}
+
   scanningActive = true;
-  await html5QrCode.start(initialCameraId, { fps: 20, qrbox: 250 }, decodedText => {
-    if (scanningActive) {
-      scanningActive = false;
-      onScanSuccess(decodedText);
-    }
-  });
+  await startCamera(initialCameraId);
 });
 
-// Switch camera
+// ===== Đổi camera =====
 switchCameraBtn.addEventListener('click', async () => {
-  if (!scanningActive) { showCenterAlert('⚠️ Chỉ được đổi camera khi đang quét!', 2000); return; }
+  if (!scanningActive) { showCenterAlert('⚠️ Chỉ đổi camera khi đang quét!', 2000); return; }
   if (!cameras.length) return alert('Không có camera để đổi!');
-  try { await stopCamera(); } catch(e) {}
+
+  try { await stopCamera(); } catch (e) {}
   currentCameraIndex = (currentCameraIndex + 1) % cameras.length;
   currentCameraId = cameras[currentCameraIndex].id;
   initialCameraId = currentCameraId;
-  scanningActive = true;
+
   await startCamera(currentCameraId);
   showCenterAlert('📷 Đã đổi sang camera khác!', 1200);
 });
 
-// Lưu dữ liệu
-saveBtn.addEventListener('click', () => {
-  const payload = {
-    dn: dn.value.trim(),
-    blk: blk.value.trim(),
-    lotno: lotno.value.trim(),
-    style: style.value.trim(),
-    washname: washname.value.trim(),
-    ifmoqty: ifmoqty.value.trim(),
-    total: total.value.trim(),
-    oname: oname.value.trim(),
-    ocode: ocode.value.trim(),
-    number: numberInput.value.trim()
-  };
+// ===== Chọn Operation Name / Employee Code =====
+// Bấm vào ô thì xóa chữ cũ để danh sách gợi ý hiện đầy đủ
+fOname.addEventListener('focus', function () { this.value = ''; });
+fOname.addEventListener('change', function () {
+  const v = this.value.trim();
+  if (v && !opSet.has(v)) showCenterAlert('⚠️ Operation Name không có trong danh sách!', 2000);
+});
+fOname.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); fNumber.focus(); } });
 
-  if (!payload.number || !payload.ocode) {
-    showCenterAlert("⚠️ Vui lòng nhập Số lượng và O.Code!", 2500);
-    return;
-  }
-
-  google.script.run.withSuccessHandler(msg => {
-    showCenterAlert(msg, 1500);
-    if (msg.includes('✅')) {
-      // Reset form sau khi lưu thành công
-      numberInput.value = '';
-      oname.value = '';
-      ocode.value = '';
-    }
-  }).saveToSheet(payload);
+fEcode.addEventListener('focus', function () { this.value = ''; fFname.value = ''; });
+fEcode.addEventListener('input', function () {
+  fFname.value = empMap.get(this.value.trim()) || '';      // chọn mã -> điền họ tên (cột E)
+});
+fEcode.addEventListener('change', function () {
+  const v = this.value.trim();
+  if (v && !empMap.has(v)) showCenterAlert('⚠️ Mã nhân viên không có trong danh sách!', 2000);
 });
 
+fNumber.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); fEcode.focus(); } });
 
+// ===== Lưu =====
+saveBtn.addEventListener('click', () => {
+  if (!fBlk.value) { showCenterAlert('⚠️ Hãy quét mã trước!', 2500); return; }
 
+  const oname = fOname.value.trim();
+  const ecode = fEcode.value.trim();
+  const qty = Number(fNumber.value);
 
+  if (!oname || !opSet.has(oname)) { showCenterAlert('⚠️ Chọn Operation Name trong danh sách!', 2500); return; }
+  if (!ecode || !empMap.has(ecode)) { showCenterAlert('⚠️ Chọn Employee Code trong danh sách!', 2500); return; }
+  if (!(qty > 0)) { showCenterAlert('⚠️ Nhập số lượng lớn hơn 0!', 2500); return; }
+
+  const payload = {
+    qr: currentDonhang,
+    blk: fBlk.value.trim(),
+    lotno: fLot.value.trim(),
+    moqty: fMoqty.value.trim(),
+    total: fTotal.value.trim(),
+    style: fStyle.value.trim(),
+    washname: fWash.value.trim(),
+    oname: oname,
+    ecode: ecode,
+    fname: fFname.value.trim(),
+    number: qty
+  };
+
+  saveBtn.disabled = true;     // tránh bấm 2 lần bị lưu trùng
+  google.script.run
+    .withSuccessHandler(msg => {
+      saveBtn.disabled = false;
+      showCenterAlert(msg, 2000);
+      if (String(msg).indexOf('✅') === 0 && currentDonhang) {
+        // lấy lại dữ liệu để cập nhật Total và xóa các ô đã nhập
+        google.script.run.withSuccessHandler(fillAllData).getAllData(currentDonhang);
+      }
+    })
+    .withFailureHandler(err => {
+      saveBtn.disabled = false;
+      showCenterAlert('❌ Lỗi: ' + err.message, 3500);
+    })
+    .saveToSheet(payload);
+});
 </script>
-
-
-
-
- 
-          
-
 
   <div id="modal" style="display: none;">Loading...</div>
 
@@ -12884,48 +12901,26 @@ function xoahang(x, y, z, w) {
       destroy: true,
       responsive: true,
       columns: [
-        {'title': 'Date', width: '10%'},
-        {'title': 'User name', width: '10%'},
+        {'title': 'Thời gian', width: '12%'},
+        {'title': 'User name', width: '8%'},
         {'title': 'BLK', width: '10%'},
-        {'title': '货号', width: '10%'},
-        {'title': '型号', width: '10%'},	
-        {'title': '规格', width: '10%'},
-        {'title': '数量', width: '10%'},
-        {'title': '完工线体', width: '10%'},
-        {'title': 'style', width: '10%'},
-        {'title': '数量', width: '10%'},
-        {'title': '标准套', width: '10%'},
-         {'title': 'Chi tiết', width: '10%'},
-        {'title': 'Sản xuất', width: '10%'},
-        {'title': 'Delete', width: '10%'},
-     																				
-        
+        {'title': 'LotNo', width: '8%'},
+        {'title': 'MOQty', width: '6%'},
+        {'title': 'Total', width: '6%'},
+        {'title': 'Style', width: '8%'},
+        {'title': 'WashName', width: '8%'},
+        {'title': 'Operation', width: '10%'},
+        {'title': 'Emp. Code', width: '6%'},
+        {'title': 'Full Name', width: '8%'},
+        {'title': 'Số lượng', width: '6%'},
+        {'title': 'Delete', width: '4%'}
       ],
-   columnDefs: [
-  {
-    targets: [2, 9, 11, 12],
-    className: 'all',
-  },
-  {
-    targets: [3, 4, 5, 6, 7, 8], // các cột cần căn giữa
-    className: 'dt-center',
-  },
-  {
-                    targets: [9], 
-                    className: 'dt-body-center',
-                    "render": function(data, type, row, meta) {
-                        if (type === 'display' && data.length > 20) {
-                            data = '<a href="' + data + '?text=' + row[9] + '" target="_blank">' + 
-                                   '<i class="fa fa-file" style="font-size:15px;color:#FF1493; border: 1px solid #FF1493; padding: 1px; border-radius: 1px;"></i>' + 
-                                   '</a>';
-                        }
-                        return data;
-                    }
-                }
-            ],
+      columnDefs: [
+        { targets: [0, 2, 8, 11, 12], className: 'all' },
+        { targets: [3, 4, 5, 6, 7, 9, 10], className: 'dt-center' }
+      ],
 
-   
-   lengthMenu: [
+      lengthMenu: [
           [10, 25, 50, 100, -1 ],
           ['10', '25', '50','100', 'All' ]
       ],
