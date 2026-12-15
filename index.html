@@ -11935,16 +11935,15 @@ body {
 }
 
   </style>
+  <style>
+#layoutSidenav #layoutSidenav_content { padding-left: 0 !important; margin-left: 0 !important; }
+#layoutSidenav #layoutSidenav_content:before { display: none !important; }
+</style>
   </head>
 
   <body class="sb-nav-fixed">
     <!-- ===== Top Navbar ===== -->
     <nav class="sb-topnav navbar navbar-expand navbar-dark bg-dark">
-      <!-- Sidebar Toggle Button -->
-      <button class="btn btn-link btn-sm order-1 order-lg-0 me-4 me-lg-0" id="sidebarToggle">
-        <i class="fas fa-bars"></i>
-      </button>
-
       <!-- Hidden Login Field -->
       <form class="d-none d-md-inline-block form-inline ms-auto me-0 me-md-3 my-2 my-md-0">
         <div class="input-group">
@@ -11968,39 +11967,6 @@ body {
 
     <!-- ===== Layout Container ===== -->
     <div id="layoutSidenav">
-      <!-- Sidebar -->
-      <div id="layoutSidenav_nav">
-        <nav class="sb-sidenav accordion sb-sidenav-dark" id="sidenavAccordion">
-          <div class="sb-sidenav-menu">
-            <div id = 'form_congcu' style="display: none;">
-<div class="nav">
-                             <div class="sb-sidenav-menu-heading">Chức năng</div>
-                            <a class="nav-link collapsed" onclick="openScan()"  data-bs-toggle="collapse" data-bs-target="#collapseLayouts" aria-expanded="false" aria-controls="collapseLayouts">
-                          
-                                📷 SCAN QR
-                               
-                            </a>
-                            <a class="nav-link collapsed" onclick="xemdata('thongtin','menu')" data-bs-toggle="collapse" data-bs-target="#collapsePages" aria-expanded="false" aria-controls="collapsePages">
-                                📄 XEM TỔNG ĐƠN
-                                </a>
-
-                        
-                            
-
-                           <a class="nav-link collapsed" onclick="xemdatangay('thong', 'menu')" data-bs-toggle="collapse" data-bs-target="#collapseLayouts" aria-expanded="false" aria-controls="collapseLayouts">
-                           
-                                📃 XEM CHI TIẾT NGÀY
-                               
-                            </a>
-                            
-                        </div>
-                        </div>
-     
-            <div id="congcu"></div>
-          </div>
-        </nav>
-      </div>
-
       <!-- Main Content -->
       <div id="layoutSidenav_content">
         <main>
@@ -12061,11 +12027,7 @@ body {
   }
 
   function themcongcu(user){
-           document.getElementById('form_congcu').style.display =  'block'
-           google.script.run.withSuccessHandler(function(ar){
-                    var cc = document.getElementById('congcuphongban'); if (cc) cc.innerHTML = ar
-           }).laydulieu_congcu(user)
-
+           if (window.capNhatQuyenUpload) capNhatQuyenUpload(user)   // chỉ hiện khung tải file cho quyền được phép
   }
 function log() {
   const dn = document.getElementById("dangnhap").value;
@@ -12709,7 +12671,129 @@ saveBtn.addEventListener('click', () => {
                 
                 </form>
               </div>
-            </div></div></div></div></div>
+            </div>
+
+            <div class="card shadow-lg border-0 rounded-lg mt-4" id="wip-upload" style="display:none;">
+              <div class="card-header"><h3 class="text-center font-weight-light my-3">Cập nhật sheet WIP từ file Excel</h3></div>
+              <div class="card-body">
+                <input type="file" id="fileWip" accept=".xlsx,.xlsm,.xls" class="input" style="height:auto; font-size:1rem;">
+                <button id="btnWip" class="button is-warning is-fullwidth" style="margin-top:12px; font-size:20px" onclick="taiLenWIP()">⬆️ TẢI FILE LÊN</button>
+                <div id="wipStatus" style="margin-top:10px; font-weight:bold;"></div>
+                <div style="margin-top:6px; font-size:13px; color:#777;">Lấy sheet tên <b>WIP</b> trong file, ghi đè sheet WIP. Bản cũ được lưu ở sheet WIP_backup.</div>
+              </div>
+            </div>
+          </div></div></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+(function () {
+  const WIP_MIN_COLS = 23;           // cần tối thiểu tới cột W
+  const CELLS_PER_CHUNK = 30000;     // số ô gửi mỗi lần
+  const ROLE_UPLOAD = ['BG\u0110'];   // phải giống ROLE_UPLOAD trong codeqr.txt
+  const $ = id => document.getElementById(id);
+
+  function setStatus(msg, color) {
+    const s = $('wipStatus');
+    s.textContent = msg;
+    s.style.color = color || '#363636';
+  }
+
+  // Hiện khung tải file nếu vai trò (phần thứ 2 của thông tin đăng nhập) được phép
+  window.capNhatQuyenUpload = function (dn) {
+    const role = String(String(dn || '').split('|')[1] || '').normalize('NFC');
+    $('wip-upload').style.display = ROLE_UPLOAD.indexOf(role) >= 0 ? 'block' : 'none';
+  };
+
+  function docFile(f) {
+    return new Promise((ok, fail) => {
+      const r = new FileReader();
+      r.onload = () => ok(r.result);
+      r.onerror = () => fail(new Error('Không đọc được file'));
+      r.readAsArrayBuffer(f);
+    });
+  }
+
+  // Sheet -> mảng 2 chiều, giữ đúng vị trí ô như trong file (bắt đầu từ A1)
+  function wsToRows(ws) {
+    if (!ws || !ws['!ref']) return [];
+    const range = XLSX.utils.decode_range(ws['!ref']);
+    const p2 = n => String(n).padStart(2, '0');
+    const rows = [];
+    for (let R = 0; R <= range.e.r; R++) {
+      const row = [];
+      for (let C = 0; C <= range.e.c; C++) {
+        const cell = ws[XLSX.utils.encode_cell({ r: R, c: C })];
+        if (!cell || cell.v === undefined || cell.v === null) { row.push(''); continue; }
+        if (cell.t === 'n') {
+          if (cell.z && XLSX.SSF.is_date(cell.z)) {
+            const d = XLSX.SSF.parse_date_code(cell.v);
+            let t = d.y + '-' + p2(d.m) + '-' + p2(d.d);
+            if (d.H || d.M || d.S) t += ' ' + p2(d.H) + ':' + p2(d.M) + ':' + p2(Math.floor(d.S));
+            row.push(t);
+          } else {
+            row.push(cell.v);
+          }
+        } else if (cell.t === 'b') {
+          row.push(cell.v ? 'TRUE' : 'FALSE');
+        } else if (cell.t === 'e') {
+          row.push('');
+        } else {
+          row.push(String(cell.v));
+        }
+      }
+      rows.push(row);
+    }
+    while (rows.length && rows[rows.length - 1].every(v => v === '')) rows.pop();   // bỏ dòng trống cuối
+    return rows;
+  }
+
+  const goi = (batDau, rows, dau, tongDong, tongCot, cuoi) => new Promise((ok, fail) => {
+    google.script.run.withSuccessHandler(ok).withFailureHandler(fail)
+      .capNhatWIP(batDau, rows, dau, tongDong, tongCot, cuoi);
+  });
+
+  window.taiLenWIP = async function () {
+    const input = $('fileWip'), btn = $('btnWip');
+    const f = input.files && input.files[0];
+    if (!f) { setStatus('⚠️ Hãy chọn file Excel trước.', '#d97706'); return; }
+    if (typeof XLSX === 'undefined') { setStatus('❌ Chưa tải được thư viện đọc Excel, kiểm tra mạng rồi tải lại trang.', '#dc2626'); return; }
+
+    btn.disabled = true;
+    let daGhi = false;
+    try {
+      setStatus('Đang đọc file...');
+      const wb = XLSX.read(new Uint8Array(await docFile(f)), { type: 'array', cellNF: true });
+      const name = wb.SheetNames.find(n => String(n).trim().toLowerCase() === 'wip');
+      if (!name) throw new Error('File không có sheet tên WIP. Các sheet trong file: ' + wb.SheetNames.join(', '));
+
+      const rows = wsToRows(wb.Sheets[name]);
+      if (rows.length < 2) throw new Error('Sheet WIP trong file không có dữ liệu.');
+      const nCols = rows[0].length;
+      if (nCols < WIP_MIN_COLS) throw new Error('Sheet WIP trong file chỉ có ' + nCols + ' cột (cần ít nhất ' + WIP_MIN_COLS + ' cột, tới cột W). Có thể chọn nhầm file.');
+
+      if (!confirm('Cập nhật sheet WIP bằng ' + (rows.length - 1) + ' dòng dữ liệu từ file "' + f.name + '"?\nDữ liệu WIP hiện tại sẽ bị thay thế (bản cũ lưu ở sheet WIP_backup).')) {
+        setStatus('');
+        return;
+      }
+
+      const per = Math.max(1, Math.floor(CELLS_PER_CHUNK / nCols));
+      for (let i = 0; i < rows.length; i += per) {
+        setStatus('Đang tải lên... ' + Math.min(i + per, rows.length) + '/' + rows.length + ' dòng');
+        const res = await goi(i + 1, rows.slice(i, i + per), i === 0, rows.length, nCols, i + per >= rows.length);
+        if (!res || !res.ok) throw new Error((res && res.msg) || 'Lỗi không rõ');
+        daGhi = true;
+      }
+      setStatus('✅ Đã cập nhật sheet WIP: ' + (rows.length - 1) + ' dòng. Bản cũ nằm ở sheet WIP_backup.', '#16a34a');
+      input.value = '';
+    } catch (e) {
+      let msg = '❌ ' + (e && e.message ? e.message : e);
+      if (daGhi) msg += ' — Sheet WIP có thể đang dở dang, dữ liệu cũ ở sheet WIP_backup. Hãy tải lại file.';
+      setStatus(msg, '#dc2626');
+    } finally {
+      btn.disabled = false;
+    }
+  };
+})();
+</script>
 
 
    
