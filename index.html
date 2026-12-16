@@ -12360,11 +12360,12 @@ nav {
     </div>
 
     <div class="row-2col">
-      <div class="field"><input id="oname" list="dsoname" autocomplete="off" placeholder=" " class="input is-primary" type="text"/><label for="oname">Operation Name</label></div>
+      <div class="field"><input id="oname" readonly inputmode="none" autocomplete="off" placeholder=" " class="input is-primary" type="text" style="cursor:pointer"/><label for="oname">Operation Name</label></div>
       <div class="field"><input id="number" placeholder=" " class="input is-primary" type="number" min="0" step="any" inputmode="decimal"/><label for="number">Số lượng</label></div>
     </div>
+    <div id="conlai-hint" style="font-size:14px; color:#777; margin:2px 0 0 5px; min-height:20px;"></div>
     <div class="row-2col">
-      <div class="field"><input id="ecode" list="dsecode" autocomplete="off" placeholder=" " class="input is-primary" type="text"/><label for="ecode">Employee Code</label></div>
+      <div class="field"><input id="ecode" readonly inputmode="none" autocomplete="off" placeholder=" " class="input is-primary" type="text" style="cursor:pointer"/><label for="ecode">Employee Code</label></div>
       <div class="field"><input disabled id="fname" placeholder=" " class="input is-primary" type="text"/><label for="fname">Full Name</label></div>
     </div>
 
@@ -12395,8 +12396,6 @@ nav {
     <div id="picker-list"></div>
   </div>
 
-  <datalist id="dsoname"></datalist>
-  <datalist id="dsecode"></datalist>
 
   <div id="center-alert" class="center-alert"></div>
 
@@ -12427,8 +12426,6 @@ const fOname = byId('oname');
 const fNumber = byId('number');
 const fEcode = byId('ecode');
 const fFname = byId('fname');
-const dsOname = byId('dsoname');
-const dsEcode = byId('dsecode');
 const saveBtn = byId('saveBtn');
 const centerAlertEl = byId('center-alert');
 
@@ -12441,6 +12438,10 @@ let scanningActive = false;
 let currentDonhang = '';
 let opSet = new Set();      // Operation Name hợp lệ
 let empMap = new Map();     // mã NV -> họ tên
+let opList = [];            // danh sách Operation Name để chọn
+let empItems = [];          // danh sách mã NV để chọn: {v: mã, t: 'mã — họ tên'}
+let conLai = null;          // MOQty - Total (null = chưa có MOQty)
+const fHint = byId('conlai-hint');
 
 // ===== Thông báo giữa màn hình =====
 let alertTimer = null;
@@ -12517,10 +12518,12 @@ async function stopCamera() {
 // ===== Xóa form =====
 function clearForm() {
   [fBlk, fLot, fMoqty, fTotal, fStyle, fWash, fOname, fNumber, fEcode, fFname].forEach(i => { i.value = ''; });
-  dsOname.innerHTML = '';
-  dsEcode.innerHTML = '';
   opSet = new Set();
   empMap = new Map();
+  opList = [];
+  empItems = [];
+  conLai = null;
+  fHint.textContent = '';
 }
 
 // ===== Quét thành công =====
@@ -12550,33 +12553,30 @@ function fillAllData(obj) {
   const m = obj.main;
   fBlk.value = m.blk;
   fLot.value = m.lotno;
-  fMoqty.value = m.moqty;
+  fMoqty.value = (m.moqty === null || m.moqty === undefined) ? '' : m.moqty;
   fTotal.value = m.total;
   fStyle.value = m.style;
   fWash.value = m.washname;
 
-  // Gợi ý Operation Name (HNGAY cột M)
-  const f1 = document.createDocumentFragment();
-  (obj.ops || []).forEach(name => {
-    const o = document.createElement('option');
-    o.value = name;
-    f1.appendChild(o);
-    opSet.add(name);
-  });
-  dsOname.appendChild(f1);
+  // Còn lại = MOQty - Total
+  if (m.moqty === null || m.moqty === undefined) {
+    conLai = null;
+    fHint.textContent = '⚠️ Chưa có MOQty của LotNo này trong sheet LOTNO';
+  } else {
+    conLai = Math.round((Number(m.moqty) - Number(m.total)) * 1000) / 1000;
+    fHint.textContent = conLai > 0 ? 'Còn lại tối đa: ' + conLai : '⚠️ Đơn đã đủ số lượng';
+  }
 
-  // Gợi ý Employee Code (HNGAY cột D), hiện kèm họ tên (cột E)
-  const f2 = document.createDocumentFragment();
+  // Danh sách chọn Operation Name (HNGAY cột M) và Employee Code (HNGAY cột D, kèm họ tên cột E)
+  opList = (obj.ops || []).slice();
+  opList.forEach(n => opSet.add(n));
   (obj.emps || []).forEach(p => {
-    const o = document.createElement('option');
-    o.value = p[0];
-    if (p[1]) o.label = p[1];
-    f2.appendChild(o);
-    empMap.set(String(p[0]), p[1] || '');
+    const code = String(p[0]), name = p[1] || '';
+    empMap.set(code, name);
+    empItems.push({ v: code, t: name ? code + ' — ' + name : code });
   });
-  dsEcode.appendChild(f2);
 
-  if (obj.warn) showCenterAlert('⚠️ ' + obj.warn, 4000);
+  if (obj.warn) showCenterAlert('⚠️ ' + obj.warn, 4500);
 }
 
 // ===== Mở lại máy quét =====
@@ -12610,25 +12610,33 @@ switchCameraBtn.addEventListener('click', async () => {
   showCenterAlert('📷 Đã đổi sang camera khác!', 1200);
 });
 
-// ===== Chọn Operation Name / Employee Code =====
-// Bấm vào ô thì xóa chữ cũ để danh sách gợi ý hiện đầy đủ
-fOname.addEventListener('focus', function () { this.value = ''; });
-fOname.addEventListener('change', function () {
-  const v = this.value.trim();
-  if (v && !opSet.has(v)) showCenterAlert('⚠️ Operation Name không có trong danh sách!', 2000);
-});
-fOname.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); fNumber.focus(); } });
-
-fEcode.addEventListener('focus', function () { this.value = ''; fFname.value = ''; });
-fEcode.addEventListener('input', function () {
-  fFname.value = empMap.get(this.value.trim()) || '';      // chọn mã -> điền họ tên (cột E)
-});
-fEcode.addEventListener('change', function () {
-  const v = this.value.trim();
-  if (v && !empMap.has(v)) showCenterAlert('⚠️ Mã nhân viên không có trong danh sách!', 2000);
+// ===== Chọn Operation Name / Employee Code (hộp chọn giống BLK, dễ dùng trên điện thoại) =====
+fOname.addEventListener('click', () => {
+  if (!opList.length) { showCenterAlert('⚠️ Hãy quét hoặc nhập BLK/LotNo trước!', 2500); return; }
+  openPicker('Operation Name', opList, v => {
+    fOname.value = v;
+    fNumber.focus();                       // chọn xong chuyển luôn sang nhập số lượng
+  });
 });
 
-fNumber.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); fEcode.focus(); } });
+fEcode.addEventListener('click', () => {
+  if (!empItems.length) { showCenterAlert('⚠️ Hãy quét hoặc nhập BLK/LotNo trước!', 2500); return; }
+  openPicker('Employee Code', empItems, code => {
+    fEcode.value = code;
+    fFname.value = empMap.get(code) || '';   // chọn mã -> điền họ tên (cột E)
+  });
+});
+
+// Số lượng không vượt quá MOQty - Total
+fNumber.addEventListener('input', () => {
+  if (conLai === null) return;
+  const v = Number(fNumber.value);
+  if (v > conLai) {
+    showCenterAlert('⚠️ Quá đơn! MOQty ' + fMoqty.value + ' - Total ' + fTotal.value + ' = còn lại tối đa ' + Math.max(conLai, 0), 4000);
+    fNumber.value = conLai > 0 ? conLai : '';
+  }
+});
+fNumber.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); fEcode.click(); } });
 
 // ===== Nhập tay (khi không quét được mã) =====
 const manualBtn = byId('manual-entry');
@@ -12641,33 +12649,36 @@ let lotnoMap = new Map();                 // BLK -> [LotNo]
 let lotnoTime = 0;
 let pickerItems = [];
 let pickerOnPick = null;
+let pickerFocusTimer = null;
 
 function openPicker(title, items, onPick) {
-  pickerItems = items;
+  pickerItems = items.map(x => (typeof x === 'string' ? { v: x, t: x } : x));   // {v: giá trị, t: chữ hiển thị/tìm kiếm}
   pickerOnPick = onPick;
   pickerTitle.textContent = title;
   pickerInput.placeholder = 'Tìm ' + title + '...';
   pickerInput.value = '';
   renderPicker();
   pickerEl.style.display = 'flex';
-  setTimeout(() => pickerInput.focus(), 50);
+  clearTimeout(pickerFocusTimer);
+  pickerFocusTimer = setTimeout(() => pickerInput.focus(), 50);
 }
 
 function closePicker() {
+  clearTimeout(pickerFocusTimer);
   pickerEl.style.display = 'none';
   pickerOnPick = null;
 }
 
 function renderPicker() {
   const q = pickerInput.value.trim().toLowerCase();
-  const found = q ? pickerItems.filter(s => s.toLowerCase().indexOf(q) >= 0) : pickerItems;
+  const found = q ? pickerItems.filter(x => x.t.toLowerCase().indexOf(q) >= 0) : pickerItems;
   pickerList.innerHTML = '';
   const frag = document.createDocumentFragment();
-  found.slice(0, PICKER_LIMIT).forEach(v => {
+  found.slice(0, PICKER_LIMIT).forEach(x => {
     const d = document.createElement('div');
     d.className = 'picker-item';
-    d.textContent = v;
-    d.dataset.v = v;
+    d.textContent = x.t;
+    d.dataset.v = x.v;
     frag.appendChild(d);
   });
   const note = txt => { const n = document.createElement('div'); n.className = 'picker-note'; n.textContent = txt; frag.appendChild(n); };
@@ -12751,16 +12762,16 @@ saveBtn.addEventListener('click', () => {
   const ecode = fEcode.value.trim();
   const qty = Number(fNumber.value);
 
-  if (!oname || !opSet.has(oname)) { showCenterAlert('⚠️ Chọn Operation Name trong danh sách!', 2500); return; }
-  if (!ecode || !empMap.has(ecode)) { showCenterAlert('⚠️ Chọn Employee Code trong danh sách!', 2500); return; }
+  if (conLai === null) { showCenterAlert('⚠️ Chưa có MOQty của LotNo này trong sheet LOTNO!', 3000); return; }
+  if (!oname || !opSet.has(oname)) { showCenterAlert('⚠️ Chọn Operation Name!', 2500); return; }
+  if (!ecode || !empMap.has(ecode)) { showCenterAlert('⚠️ Chọn Employee Code!', 2500); return; }
   if (!(qty > 0)) { showCenterAlert('⚠️ Nhập số lượng lớn hơn 0!', 2500); return; }
+  if (qty > conLai) { showCenterAlert('⚠️ Quá đơn! Còn lại tối đa ' + Math.max(conLai, 0), 3500); return; }
 
   const payload = {
     qr: currentDonhang,
     blk: fBlk.value.trim(),
     lotno: fLot.value.trim(),
-    moqty: fMoqty.value.trim(),
-    total: fTotal.value.trim(),
     style: fStyle.value.trim(),
     washname: fWash.value.trim(),
     oname: oname,
@@ -12773,9 +12784,9 @@ saveBtn.addEventListener('click', () => {
   google.script.run
     .withSuccessHandler(msg => {
       saveBtn.disabled = false;
-      showCenterAlert(msg, 2000);
-      if (String(msg).indexOf('✅') === 0 && currentDonhang) {
-        // lấy lại dữ liệu để cập nhật Total và xóa các ô đã nhập
+      showCenterAlert(msg, 3500);
+      if (currentDonhang && (String(msg).indexOf('✅') === 0 || String(msg).indexOf('Quá đơn') >= 0)) {
+        // lưu xong (hoặc server báo quá đơn): lấy lại dữ liệu để cập nhật Total / còn lại và xóa các ô đã nhập
         google.script.run.withSuccessHandler(fillAllData).getAllData(currentDonhang);
       }
     })
