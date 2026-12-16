@@ -12341,6 +12341,7 @@ nav {
     <div style="display:flex; gap:8px; justify-content:center;">
       <button id="switch-camera" class="button is-link" style="font-size:15px">🔄 Đổi Camera</button>
       <button id="reopen-scanner" class="button is-info" style="display:none; font-size:15px">Open Scanning</button>
+      <button id="manual-entry" class="button is-success" style="font-size:15px">⌨️ Nhập</button>
     </div>
 
     <div id="thongtin" style="margin-top:15px; font-weight:bold; color:blue;"></div>
@@ -12371,6 +12372,27 @@ nav {
       <button class="button is-danger is-fullwidth" id="saveBtn">Lưu</button>
       <button onclick="onoff('menu','scan-section')" class="button is-primary is-fullwidth" style="font-size:15px">Trở lại</button>
     </div>
+  </div>
+
+  <style>
+#picker { display:none; position:fixed; top:0; left:0; right:0; bottom:0; z-index:5000; background:#fff; flex-direction:column; }
+#picker .picker-bar { display:flex; gap:8px; padding:10px; border-bottom:1px solid #ddd; }
+#picker .picker-bar input { flex:1; min-width:0; height:46px; font-size:1.1rem; padding:0 12px; border:2px solid #9bbcf5; border-radius:6px; outline:none; }
+#picker .picker-bar input:focus { border-color:#3273dc; }
+#picker .picker-bar button { height:46px; padding:0 18px; }
+#picker .picker-head { padding:16px 18px; border-bottom:1px solid #e5e5e5; font-weight:500; text-transform:uppercase; }
+#picker-list { overflow-y:auto; flex:1; -webkit-overflow-scrolling:touch; }
+#picker .picker-item { padding:16px 18px; border-bottom:1px solid #eee; cursor:pointer; }
+#picker .picker-item:hover, #picker .picker-item:active { background:#eef4ff; }
+#picker .picker-note { padding:14px 18px; color:#888; font-size:14px; }
+</style>
+  <div id="picker">
+    <div class="picker-bar">
+      <input id="picker-input" type="text" autocomplete="off" placeholder="Tìm..."/>
+      <button id="picker-close" class="button is-danger">Đóng</button>
+    </div>
+    <div class="picker-head" id="picker-title">BLK</div>
+    <div id="picker-list"></div>
   </div>
 
   <datalist id="dsoname"></datalist>
@@ -12608,6 +12630,119 @@ fEcode.addEventListener('change', function () {
 
 fNumber.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); fEcode.focus(); } });
 
+// ===== Nhập tay (khi không quét được mã) =====
+const manualBtn = byId('manual-entry');
+const pickerEl = byId('picker');
+const pickerInput = byId('picker-input');
+const pickerList = byId('picker-list');
+const pickerTitle = byId('picker-title');
+const PICKER_LIMIT = 300;                 // hiện tối đa 300 dòng, gõ để lọc tiếp
+let lotnoMap = new Map();                 // BLK -> [LotNo]
+let lotnoTime = 0;
+let pickerItems = [];
+let pickerOnPick = null;
+
+function openPicker(title, items, onPick) {
+  pickerItems = items;
+  pickerOnPick = onPick;
+  pickerTitle.textContent = title;
+  pickerInput.placeholder = 'Tìm ' + title + '...';
+  pickerInput.value = '';
+  renderPicker();
+  pickerEl.style.display = 'flex';
+  setTimeout(() => pickerInput.focus(), 50);
+}
+
+function closePicker() {
+  pickerEl.style.display = 'none';
+  pickerOnPick = null;
+}
+
+function renderPicker() {
+  const q = pickerInput.value.trim().toLowerCase();
+  const found = q ? pickerItems.filter(s => s.toLowerCase().indexOf(q) >= 0) : pickerItems;
+  pickerList.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  found.slice(0, PICKER_LIMIT).forEach(v => {
+    const d = document.createElement('div');
+    d.className = 'picker-item';
+    d.textContent = v;
+    d.dataset.v = v;
+    frag.appendChild(d);
+  });
+  const note = txt => { const n = document.createElement('div'); n.className = 'picker-note'; n.textContent = txt; frag.appendChild(n); };
+  if (!found.length) note('Không có kết quả');
+  else if (found.length > PICKER_LIMIT) note('Còn ' + (found.length - PICKER_LIMIT) + ' mục nữa, gõ thêm để lọc...');
+  pickerList.appendChild(frag);
+}
+
+function pickerChon(v) {
+  const cb = pickerOnPick;
+  closePicker();
+  if (cb) cb(v);
+}
+
+pickerInput.addEventListener('input', renderPicker);
+pickerInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {              // Enter: chọn dòng đầu tiên đang hiện
+    e.preventDefault();
+    const first = pickerList.querySelector('.picker-item');
+    if (first) pickerChon(first.dataset.v);
+  }
+});
+pickerList.addEventListener('click', e => {
+  const it = e.target.closest('.picker-item');
+  if (it) pickerChon(it.dataset.v);
+});
+byId('picker-close').addEventListener('click', closePicker);
+
+// Lấy danh sách BLK/LotNo từ sheet LOTNO (lưu tạm 5 phút)
+function layDanhSachLotno(xong) {
+  if (lotnoMap.size && Date.now() - lotnoTime < 5 * 60 * 1000) { xong(); return; }
+  showCenterAlert('⏳ Đang tải danh sách BLK...', 8000);
+  google.script.run
+    .withSuccessHandler(ds => {
+      centerAlertEl.style.display = 'none';
+      lotnoMap = new Map((ds || []).map(p => [String(p[0]), p[1] || []]));
+      lotnoTime = Date.now();
+      if (!lotnoMap.size) { showCenterAlert('⚠️ Sheet LOTNO chưa có dữ liệu', 3000); return; }
+      xong();
+    })
+    .withFailureHandler(err => showCenterAlert('❌ Lỗi: ' + err.message, 3500))
+    .getLotnoList();
+}
+
+// Bước 1: chọn BLK  ->  Bước 2: chọn LotNo  ->  lấy dữ liệu như khi quét
+function chonBlk() {
+  openPicker('BLK', Array.from(lotnoMap.keys()).reverse(), blk => {      // BLK mới (cuối sheet) hiện trên cùng
+    fBlk.value = blk;
+    fLot.value = '';
+    const lots = lotnoMap.get(blk) || [];
+    if (!lots.length) { showCenterAlert('⚠️ BLK này chưa có LotNo trong sheet LOTNO', 3000); return; }
+    openPicker('LotNo', lots, lot => {
+      fLot.value = lot;
+      currentDonhang = blk + '-' + lot;
+      thongtin.textContent = 'Nhập tay: ' + currentDonhang;
+      google.script.run
+        .withSuccessHandler(fillAllData)
+        .withFailureHandler(err => showCenterAlert('❌ Lỗi: ' + err.message, 3500))
+        .getAllData(currentDonhang);
+    });
+  });
+}
+
+manualBtn.addEventListener('click', () => {
+  scanningActive = false;
+  stopCamera();
+  qrReader.style.display = 'none';
+  reopenScannerBtn.style.display = 'inline-block';     // muốn quét lại thì bấm Open Scanning
+  switchCameraBtn.style.display = 'none';
+  clearForm();
+  currentDonhang = '';
+  thongtin.textContent = 'Nhập tay: chọn BLK rồi chọn LotNo';
+  layDanhSachLotno(chonBlk);
+});
+
 // ===== Lưu =====
 saveBtn.addEventListener('click', () => {
   if (!fBlk.value) { showCenterAlert('⚠️ Hãy quét mã trước!', 2500); return; }
@@ -12674,26 +12809,26 @@ saveBtn.addEventListener('click', () => {
             </div>
 
             <div class="card shadow-lg border-0 rounded-lg mt-4" id="wip-upload" style="display:none;">
-            
+              <div class="card-header"><h3 class="text-center font-weight-light my-3">Cập nhật sheet WIP từ file Excel</h3></div>
               <div class="card-body">
                 <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
                   <input type="file" id="fileWip" accept=".xlsx,.xlsm,.xls" class="input" style="flex:1 1 260px; width:auto; height:50px;">
-                  <button id="btnWip" class="button is-warning" style="flex:1 1 260px; height:50px; font-size:20px" onclick="taiLenWIP()">⬆️ UPDATE WIP</button>
+                  <button id="btnWip" class="button is-warning" style="flex:1 1 260px; height:50px; font-size:20px" onclick="taiLenWIP()">⬆️ TẢI FILE LÊN</button>
                 </div>
                 <div id="wipStatus" style="margin-top:10px; font-weight:bold; min-height:24px;"></div>
-               
+                <div style="margin-top:6px; font-size:13px; color:#777;">Lấy sheet tên <b>WIP</b> trong file, ghi đè sheet WIP. Bản cũ được lưu ở sheet WIP_backup.</div>
               </div>
             </div>
 
             <div class="card shadow-lg border-0 rounded-lg mt-4" id="lotno-upload" style="display:none;">
-             
+              <div class="card-header"><h3 class="text-center font-weight-light my-3">Cập nhật sheet LOTNO từ file Excel</h3></div>
               <div class="card-body">
                 <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
                   <input type="file" id="fileLotno" accept=".xlsx,.xlsm,.xls" class="input" style="flex:1 1 260px; width:auto; height:50px;">
-                  <button id="btnLotno" class="button is-warning" style="flex:1 1 260px; height:50px; font-size:20px" onclick="taiLenLOTNO()">⬆️ UPDATE LOTNO</button>
+                  <button id="btnLotno" class="button is-warning" style="flex:1 1 260px; height:50px; font-size:20px" onclick="taiLenLOTNO()">⬆️ TẢI FILE LOTNO LÊN</button>
                 </div>
                 <div id="lotnoStatus" style="margin-top:10px; font-weight:bold; min-height:24px;"></div>
-                
+                <div style="margin-top:6px; font-size:13px; color:#777;">Lấy sheet tên <b>lotno</b> trong file, chỉ lấy cột A–D và các dòng có dữ liệu. Dữ liệu cũ của sheet LOTNO bị xóa (không sao lưu).</div>
               </div>
             </div>
           </div></div></div></div>
