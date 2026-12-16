@@ -12674,26 +12674,26 @@ saveBtn.addEventListener('click', () => {
             </div>
 
             <div class="card shadow-lg border-0 rounded-lg mt-4" id="wip-upload" style="display:none;">
-              <div class="card-header"><h3 class="text-center font-weight-light my-3">Cập nhật sheet WIP từ file Excel</h3></div>
+            
               <div class="card-body">
                 <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
                   <input type="file" id="fileWip" accept=".xlsx,.xlsm,.xls" class="input" style="flex:1 1 260px; width:auto; height:50px;">
-                  <button id="btnWip" class="button is-warning" style="flex:1 1 260px; height:50px; font-size:20px" onclick="taiLenWIP()">⬆️ TẢI FILE LÊN</button>
+                  <button id="btnWip" class="button is-warning" style="flex:1 1 260px; height:50px; font-size:20px" onclick="taiLenWIP()">⬆️ UPDATE WIP</button>
                 </div>
                 <div id="wipStatus" style="margin-top:10px; font-weight:bold; min-height:24px;"></div>
-                <div style="margin-top:6px; font-size:13px; color:#777;">Lấy sheet tên <b>WIP</b> trong file, ghi đè sheet WIP. Bản cũ được lưu ở sheet WIP_backup.</div>
+               
               </div>
             </div>
 
             <div class="card shadow-lg border-0 rounded-lg mt-4" id="lotno-upload" style="display:none;">
-              <div class="card-header"><h3 class="text-center font-weight-light my-3">Cập nhật sheet LOTNO từ file Excel</h3></div>
+             
               <div class="card-body">
                 <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
                   <input type="file" id="fileLotno" accept=".xlsx,.xlsm,.xls" class="input" style="flex:1 1 260px; width:auto; height:50px;">
-                  <button id="btnLotno" class="button is-warning" style="flex:1 1 260px; height:50px; font-size:20px" onclick="taiLenLOTNO()">⬆️ TẢI FILE LOTNO LÊN</button>
+                  <button id="btnLotno" class="button is-warning" style="flex:1 1 260px; height:50px; font-size:20px" onclick="taiLenLOTNO()">⬆️ UPDATE LOTNO</button>
                 </div>
                 <div id="lotnoStatus" style="margin-top:10px; font-weight:bold; min-height:24px;"></div>
-                <div style="margin-top:6px; font-size:13px; color:#777;">Lấy sheet tên <b>lotno</b> trong file, chỉ lấy cột A–D và các dòng có dữ liệu. Dữ liệu cũ của sheet LOTNO bị xóa (không sao lưu).</div>
+                
               </div>
             </div>
           </div></div></div></div>
