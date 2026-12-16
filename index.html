@@ -12832,14 +12832,14 @@ saveBtn.addEventListener('click', () => {
             </div>
 
             <div class="card shadow-lg border-0 rounded-lg mt-4" id="lotno-upload" style="display:none;">
-              <div class="card-header"><h3 class="text-center font-weight-light my-3">Cập nhật sheet LOTNO từ file Excel</h3></div>
+              <div class="card-header"><h3 class="text-center font-weight-light my-3">Cập nhật sheet LOTNO / Operation Name từ file Excel</h3></div>
               <div class="card-body">
                 <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
                   <input type="file" id="fileLotno" accept=".xlsx,.xlsm,.xls" class="input" style="flex:1 1 260px; width:auto; height:50px;">
-                  <button id="btnLotno" class="button is-warning" style="flex:1 1 260px; height:50px; font-size:20px" onclick="taiLenLOTNO()">⬆️ TẢI FILE LOTNO LÊN</button>
+                  <button id="btnLotno" class="button is-warning" style="flex:1 1 260px; height:50px; font-size:20px" onclick="taiLenLOTNO()">⬆️ TẢI FILE LÊN</button>
                 </div>
                 <div id="lotnoStatus" style="margin-top:10px; font-weight:bold; min-height:24px;"></div>
-                <div style="margin-top:6px; font-size:13px; color:#777;">Lấy sheet tên <b>lotno</b> trong file, chỉ lấy cột A–D và các dòng có dữ liệu. Dữ liệu cũ của sheet LOTNO bị xóa (không sao lưu).</div>
+                <div style="margin-top:6px; font-size:13px; color:#777;">File có sheet <b>lotno</b> thì ghi đè sheet LOTNO (chỉ cột A–D, các dòng có dữ liệu); có sheet <b>Operation Name</b> thì ghi đè sheet Operation Name. Có sheet nào cập nhật sheet đó. Dữ liệu cũ bị xóa (không sao lưu).</div>
               </div>
             </div>
           </div></div></div></div>
@@ -12905,11 +12905,21 @@ saveBtn.addEventListener('click', () => {
     return rows;
   }
 
-  // Tạo hàm tải file cho một sheet theo cấu hình
+  // So tên sheet bỏ qua hoa/thường, khoảng trắng, dấu gạch: "Operation Name" = "operation_name" = "OperationName"
+  const chuan = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+
+  // Bỏ các cột trống ở bên phải
+  function catCotTrong(rows) {
+    let last = -1;
+    rows.forEach(r => { for (let c = r.length - 1; c > last; c--) { if (r[c] !== '') { last = c; break; } } });
+    return rows.map(r => r.slice(0, last + 1));
+  }
+
+  // Tạo hàm tải file. cfg.muc = các sheet có thể có trong file: sheet nào có thì ghi đè sheet cùng tên trong Google Sheet
   function khoiTao(cfg) {
     const setStatus = (msg, color) => { const s = $(cfg.statusId); s.textContent = msg; s.style.color = color || '#363636'; };
-    const goi = (batDau, rows, dau, tongDong, tongCot, cuoi) => new Promise((ok, fail) => {
-      google.script.run.withSuccessHandler(ok).withFailureHandler(fail)[cfg.fn](batDau, rows, dau, tongDong, tongCot, cuoi);
+    const goi = (fn, batDau, rows, dau, tongDong, tongCot, cuoi) => new Promise((ok, fail) => {
+      google.script.run.withSuccessHandler(ok).withFailureHandler(fail)[fn](batDau, rows, dau, tongDong, tongCot, cuoi);
     });
 
     return async function () {
@@ -12919,36 +12929,52 @@ saveBtn.addEventListener('click', () => {
       if (typeof XLSX === 'undefined') { setStatus('❌ Chưa tải được thư viện đọc Excel, kiểm tra mạng rồi tải lại trang.', '#dc2626'); return; }
 
       btn.disabled = true;
-      let daGhi = false;
+      const xong = [];          // các sheet đã cập nhật xong
+      let dangLam = '';         // sheet đang ghi dở
       try {
         setStatus('Đang đọc file...');
         const wb = XLSX.read(new Uint8Array(await docFile(f)), { type: 'array', cellNF: true });
-        const name = wb.SheetNames.find(n => String(n).trim().toLowerCase() === cfg.ten.toLowerCase());
-        if (!name) throw new Error('File không có sheet tên ' + cfg.ten + '. Các sheet trong file: ' + wb.SheetNames.join(', '));
 
-        let rows = wsToRows(wb.Sheets[name], cfg.maxCols);
-        if (cfg.boDongTrong) rows = rows.filter(r => r.some(v => v !== ''));      // chỉ giữ dòng có dữ liệu
-        if (rows.length < 2) throw new Error('Sheet ' + cfg.ten + ' trong file không có dữ liệu.');
-        const nCols = rows[0].length;
-        if (nCols < cfg.minCols) throw new Error('Sheet ' + cfg.ten + ' trong file chỉ có ' + nCols + ' cột (cần ít nhất ' + cfg.minCols + ' cột). Có thể chọn nhầm file.');
-
-        if (!confirm('Cập nhật sheet ' + cfg.ten + ' bằng ' + (rows.length - 1) + ' dòng dữ liệu từ file "' + f.name + '"?\n' + cfg.canhBao)) {
-          setStatus('');
-          return;
+        // Bước 1: đọc và kiểm tra tất cả các sheet có trong file (chưa ghi gì)
+        const viec = [];
+        cfg.muc.forEach(m => {
+          const name = wb.SheetNames.find(n => chuan(n) === chuan(m.khop));
+          if (!name) return;
+          let rows = wsToRows(wb.Sheets[name], m.maxCols);
+          if (m.boDongTrong) rows = rows.filter(r => r.some(v => v !== ''));      // chỉ giữ dòng có dữ liệu
+          if (m.catCotTrong) rows = catCotTrong(rows);
+          if (rows.length < 2) throw new Error('Sheet ' + name + ' trong file không có dữ liệu.');
+          const nCols = rows[0].length;
+          if (nCols < m.minCols) throw new Error('Sheet ' + name + ' trong file chỉ có ' + nCols + ' cột (cần ít nhất ' + m.minCols + ' cột). Có thể chọn nhầm file.');
+          if (nCols > m.toiDaCot) throw new Error('Sheet ' + name + ' trong file có ' + nCols + ' cột (tối đa ' + m.toiDaCot + ' cột).');
+          viec.push({ m, rows, nCols });
+        });
+        if (!viec.length) {
+          throw new Error('File không có sheet ' + cfg.muc.map(m => m.ten).join(' hoặc ') + '. Các sheet trong file: ' + wb.SheetNames.join(', '));
         }
 
-        const per = Math.max(1, Math.min(MAX_ROWS_PER_CHUNK, Math.floor(CELLS_PER_CHUNK / nCols)));
-        for (let i = 0; i < rows.length; i += per) {
-          setStatus('Đang tải lên... ' + Math.min(i + per, rows.length) + '/' + rows.length + ' dòng');
-          const res = await goi(i + 1, rows.slice(i, i + per), i === 0, rows.length, nCols, i + per >= rows.length);
-          if (!res || !res.ok) throw new Error((res && res.msg) || 'Lỗi không rõ');
-          daGhi = true;
+        const hoi = 'Cập nhật từ file "' + f.name + '":\n' +
+          viec.map(v => '- Sheet ' + v.m.ten + ': ' + (v.rows.length - 1) + ' dòng dữ liệu. ' + v.m.canhBao).join('\n');
+        if (!confirm(hoi)) { setStatus(''); return; }
+
+        // Bước 2: ghi lần lượt từng sheet
+        for (const v of viec) {
+          const per = Math.max(1, Math.min(MAX_ROWS_PER_CHUNK, Math.floor(CELLS_PER_CHUNK / v.nCols)));
+          for (let i = 0; i < v.rows.length; i += per) {
+            setStatus('Đang tải lên ' + v.m.ten + '... ' + Math.min(i + per, v.rows.length) + '/' + v.rows.length + ' dòng');
+            const res = await goi(v.m.fn, i + 1, v.rows.slice(i, i + per), i === 0, v.rows.length, v.nCols, i + per >= v.rows.length);
+            if (!res || !res.ok) throw new Error((res && res.msg) || 'Lỗi không rõ');
+            dangLam = v.m.ten;
+          }
+          dangLam = '';
+          xong.push(v.m.ten + ' (' + (v.rows.length - 1) + ' dòng)');
         }
-        setStatus('✅ Đã cập nhật sheet ' + cfg.ten + ': ' + (rows.length - 1) + ' dòng. ' + cfg.ketThuc, '#16a34a');
+        setStatus('✅ Đã cập nhật: ' + xong.join(', ') + '. ' + viec.map(v => v.m.ketThuc).filter(Boolean).join(' '), '#16a34a');
         input.value = '';
       } catch (e) {
         let msg = '❌ ' + (e && e.message ? e.message : e);
-        if (daGhi) msg += ' — Sheet ' + cfg.ten + ' có thể đang dở dang. Hãy tải lại file.';
+        if (dangLam) msg += ' — Sheet ' + dangLam + ' có thể đang dở dang. Hãy tải lại file.';
+        if (xong.length) msg += ' (Đã cập nhật xong: ' + xong.join(', ') + ')';
         setStatus(msg, '#dc2626');
       } finally {
         btn.disabled = false;
@@ -12957,17 +12983,32 @@ saveBtn.addEventListener('click', () => {
   }
 
   window.taiLenWIP = khoiTao({
-    ten: 'WIP', fn: 'capNhatWIP', fileId: 'fileWip', btnId: 'btnWip', statusId: 'wipStatus',
-    maxCols: 0, minCols: 23, boDongTrong: false,         // WIP: lấy hết cột, cần tối thiểu tới cột W
-    canhBao: 'Dữ liệu WIP hiện tại sẽ bị thay thế (bản cũ lưu ở sheet WIP_backup).',
-    ketThuc: 'Bản cũ nằm ở sheet WIP_backup.'
+    fileId: 'fileWip', btnId: 'btnWip', statusId: 'wipStatus',
+    muc: [{
+      ten: 'WIP', khop: 'wip', fn: 'capNhatWIP',
+      maxCols: 0, minCols: 23, toiDaCot: 200,                  // WIP: lấy hết cột, cần tối thiểu tới cột W
+      boDongTrong: false, catCotTrong: false,
+      canhBao: 'Dữ liệu WIP hiện tại sẽ bị thay thế (bản cũ lưu ở sheet WIP_backup).',
+      ketThuc: 'Bản cũ nằm ở sheet WIP_backup.'
+    }]
   });
 
   window.taiLenLOTNO = khoiTao({
-    ten: 'LOTNO', fn: 'capNhatLOTNO', fileId: 'fileLotno', btnId: 'btnLotno', statusId: 'lotnoStatus',
-    maxCols: 4, minCols: 1, boDongTrong: true,           // LOTNO: chỉ cột A-D, bỏ dòng trống
-    canhBao: 'Dữ liệu cũ của sheet LOTNO sẽ bị xóa và thay bằng dữ liệu cột A-D của file (không sao lưu).',
-    ketThuc: 'Chỉ lấy cột A-D.'
+    fileId: 'fileLotno', btnId: 'btnLotno', statusId: 'lotnoStatus',
+    muc: [
+      {
+        ten: 'LOTNO', khop: 'lotno', fn: 'capNhatLOTNO',
+        maxCols: 4, minCols: 1, toiDaCot: 4,                   // LOTNO: chỉ cột A-D
+        boDongTrong: true, catCotTrong: false,
+        canhBao: 'Chỉ lấy cột A-D, dữ liệu cũ bị xóa (không sao lưu).', ketThuc: ''
+      },
+      {
+        ten: 'Operation Name', khop: 'operationname', fn: 'capNhatOPNAME',
+        maxCols: 0, minCols: 1, toiDaCot: 50,                  // Operation Name: lấy các cột có dữ liệu
+        boDongTrong: true, catCotTrong: true,
+        canhBao: 'Lấy các cột có dữ liệu, dữ liệu cũ bị xóa (không sao lưu).', ketThuc: ''
+      }
+    ]
   });
 })();
 </script>
