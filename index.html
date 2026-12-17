@@ -12365,7 +12365,7 @@ nav {
     </div>
     <div id="conlai-hint" style="font-size:14px; color:#777; margin:2px 0 0 5px; min-height:20px;"></div>
     <div class="row-2col">
-      <div class="field"><input disabled id="ecode" placeholder=" " class="input is-primary" type="text"/><label for="ecode">Employee Code</label></div>
+      <div class="field"><input id="ecode" readonly inputmode="none" autocomplete="off" placeholder=" " class="input is-primary" type="text" style="cursor:pointer"/><label for="ecode">Employee Code</label></div>
       <div class="field"><input disabled id="fname" placeholder=" " class="input is-primary" type="text"/><label for="fname">Full Name</label></div>
     </div>
 
@@ -12438,6 +12438,8 @@ let scanningActive = false;
 let currentDonhang = '';
 let opSet = new Set();      // Operation Name hợp lệ của BLK đang chọn
 let opList = [];            // danh sách Operation Name để chọn
+let empMap = new Map();     // mã NV -> họ tên
+let empItems = [];          // danh sách mã NV để chọn: {v: mã, t: 'mã — họ tên'}
 let totalsMap = new Map();  // Operation Name -> tổng đã làm (sheet chitiet, theo BLK + LotNo)
 let moqtyVal = null;        // MOQty (sheet LOTNO cột D), null = chưa có
 let conLai = null;          // MOQty - Total của Operation đang chọn (null = chưa tính được)
@@ -12520,6 +12522,8 @@ function clearForm() {
   [fBlk, fLot, fMoqty, fTotal, fStyle, fWash, fOname, fNumber, fEcode, fFname].forEach(i => { i.value = ''; });
   opSet = new Set();
   opList = [];
+  empMap = new Map();
+  empItems = [];
   totalsMap = new Map();
   moqtyVal = null;
   conLai = null;
@@ -12563,10 +12567,12 @@ function fillAllData(obj) {
   opList.forEach(n => opSet.add(n));
   totalsMap = new Map((obj.totals || []).map(p => [String(p[0]), Number(p[1])]));
 
-  if (obj.emp && obj.emp.code) {             // Employee Code theo ID đăng nhập (sheet Employee Code)
-    fEcode.value = obj.emp.code;
-    fFname.value = obj.emp.name || '';
-  }
+  // Employee Code: các mã ở cột C (sheet Employee Code) có cột A = ID đăng nhập
+  (obj.emps || []).forEach(p => {
+    const code = String(p[0]), name = p[1] || '';
+    empMap.set(code, name);
+    empItems.push({ v: code, t: name ? code + ' — ' + name : code });
+  });
 
   fHint.textContent = moqtyVal === null
     ? '⚠️ Chưa có MOQty của LotNo này trong sheet LOTNO'
@@ -12624,6 +12630,15 @@ fOname.addEventListener('click', () => {
     fNumber.value = '';
     capNhatTotal();
     fNumber.focus();                       // chọn xong chuyển luôn sang nhập số lượng
+  });
+});
+
+// ===== Chọn Employee Code (hộp chọn): chỉ các mã của ID đăng nhập =====
+fEcode.addEventListener('click', () => {
+  if (!empItems.length) { showCenterAlert('⚠️ Không có Employee Code cho tài khoản này (sheet Employee Code)!', 3500); return; }
+  openPicker('Employee Code', empItems, code => {
+    fEcode.value = code;
+    fFname.value = empMap.get(code) || '';   // chọn mã -> điền họ tên
   });
 });
 
@@ -12762,7 +12777,7 @@ saveBtn.addEventListener('click', () => {
   const qty = Number(fNumber.value);
 
   if (moqtyVal === null) { showCenterAlert('⚠️ Chưa có MOQty của LotNo này trong sheet LOTNO!', 3000); return; }
-  if (!fEcode.value) { showCenterAlert('⚠️ Tài khoản này chưa có Employee Code trong sheet Employee Code!', 3500); return; }
+  if (!fEcode.value || !empMap.has(fEcode.value)) { showCenterAlert('⚠️ Chọn Employee Code!', 2500); return; }
   if (!oname || !opSet.has(oname)) { showCenterAlert('⚠️ Chọn Operation Name!', 2500); return; }
   if (!(qty > 0)) { showCenterAlert('⚠️ Nhập số lượng lớn hơn 0!', 2500); return; }
   if (conLai !== null && qty > conLai) { showCenterAlert('⚠️ Quá đơn! Còn lại tối đa ' + Math.max(conLai, 0), 3500); return; }
@@ -12774,6 +12789,7 @@ saveBtn.addEventListener('click', () => {
     style: fStyle.value.trim(),
     washname: fWash.value.trim(),
     oname: oname,
+    ecode: fEcode.value.trim(),
     number: qty
   };
 
